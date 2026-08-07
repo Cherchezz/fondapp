@@ -4,7 +4,7 @@ from app.models.database import Base
 
 
 class Cajero(Base):
-    __tablename__ = "Cajeros"
+    __tablename__ = "cajeros"
     id: Mapped[int] = mapped_column(primary_key=True)
     nombre: Mapped[str] = mapped_column(String(30))
     apellido: Mapped[str] = mapped_column(String(30))

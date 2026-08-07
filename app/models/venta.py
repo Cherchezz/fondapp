@@ -9,7 +9,7 @@ class Venta(Base):
     __tablename__ = "ventas"
     id: Mapped[int] = mapped_column(primary_key=True)
     numero_caja: Mapped[int] = mapped_column(Integer)
-    cajera_id: Mapped[int] = mapped_column(ForeignKey("cajeros.id"))
+    cajero_id: Mapped[int] = mapped_column(ForeignKey("cajeros.id"))
     garzon_id: Mapped[int] = mapped_column(ForeignKey("garzones.id"))
     comicion_pagada: Mapped[bool] = mapped_column(default=False)
     propina: Mapped[int] = mapped_column(Integer)
@@ -37,7 +37,7 @@ class LineaVenta(Base):
     venta_id: Mapped[int] = mapped_column(ForeignKey("ventas.id"))
     producto_id: Mapped[int] = mapped_column("productos.id")
     precio_cliente: Mapped[int] = mapped_column(Integer)
-    precio_garzon: Mapped[int] = mapped_column(Integer)
+    precio_fonda: Mapped[int] = mapped_column(Integer)
     cantidad: Mapped[int] = mapped_column(Integer)
     subtotal_garzon: Mapped[int] = mapped_column(Integer)
     subtotal_cliente: Mapped[int] = mapped_column(Integer)
