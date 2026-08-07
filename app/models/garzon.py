@@ -1,0 +1,15 @@
+from sqlalchemy import String
+from sqlalchemy.orm import Mapped, mapped_column
+from app.models.database import Base
+
+
+class Garzon(Base):
+    __tablename__ = "garzones"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nombre: Mapped[str] = mapped_column(String(30))
+    apellido: Mapped[str] = mapped_column(String(30))
+    rut: Mapped[str] = mapped_column(String(12), unique=True)
+    activo: Mapped[bool] = mapped_column(default=True)
+
+    def __repr__(self) -> str:
+        return f"Garzon='{self.nombre} {self.apellido}' Rut='{self.rut}'"

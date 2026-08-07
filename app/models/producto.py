@@ -1,0 +1,28 @@
+from typing import List
+from sqlalchemy import ForeignKey, String
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from app.models.database import Base
+
+
+class Categoria(Base):
+    __tablename__ = "categorias"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nombre: Mapped[str] = mapped_column(String(30))
+    productos: Mapped[List["Producto"]] = relationship(back_populates="categoria")
+
+    def __repr__(self) -> str:
+        return f"Categoria:{self.nombre} ID:{self.id}"
+
+
+class Producto(Base):
+    __tablename__ = "productos"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nombre: Mapped[str] = mapped_column(String(50))
+    precio_garzon: Mapped[int] = mapped_column(nullable=False)
+    precio_cliente: Mapped[int] = mapped_column(nullable=False)
+    imagen_producto: Mapped[str] = mapped_column(String(255))
+    categoria_id: Mapped[int] = mapped_column(ForeignKey("categorias.id"))
+    categoria: Mapped["Categoria"] = relationship(back_populates="productos")
+
+    def __repr__(self) -> str:
+        return f"Producto:{self.nombre} Id: {self.id}  Precio Cliente:{self.precio_cliente}"

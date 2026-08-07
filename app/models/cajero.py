@@ -1,0 +1,14 @@
+from sqlalchemy import String
+from sqlalchemy.orm import Mapped, mapped_column
+from app.models.database import Base
+
+
+class Cajero(Base):
+    __tablename__ = "Cajeros"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nombre: Mapped[str] = mapped_column(String(30))
+    apellido: Mapped[str] = mapped_column(String(30))
+    rut: Mapped[str] = mapped_column(String(12))
+
+    def __repr__(self) -> str:
+        return f"Cajero: {self.nombre} {self.apellido} RUT: {self.rut}"

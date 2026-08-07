@@ -1,0 +1,13 @@
+services:
+  postgres_db:
+    image:  postgres:18
+    container_name: postgres_fonda
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: pass
+      POSTGRES_DB: fondadb
+
+    volumes:
+      - ./database:/var/lib/postgresql/
+    ports:
+      - "5432:5432"
