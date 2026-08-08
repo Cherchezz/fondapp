@@ -35,7 +35,7 @@ class LineaVenta(Base):
     __tablename__ = "lineas_venta"
     id: Mapped[int] = mapped_column(primary_key=True)
     venta_id: Mapped[int] = mapped_column(ForeignKey("ventas.id"))
-    producto_id: Mapped[int] = mapped_column("productos.id")
+    producto_id: Mapped[int] = mapped_column(ForeignKey("productos.id"))
     precio_cliente: Mapped[int] = mapped_column(Integer)
     precio_fonda: Mapped[int] = mapped_column(Integer)
     cantidad: Mapped[int] = mapped_column(Integer)
