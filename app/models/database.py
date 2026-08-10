@@ -9,8 +9,8 @@ class Base(DeclarativeBase):
     pass
 
 
-_engine = create_engine(DB_SQLALCHEMY_URL)
-_session_local = sessionmaker(bind=_engine)
+_engine = create_engine(DB_SQLALCHEMY_URL, pool_pre_ping=True)
+_session_local = sessionmaker(bind=_engine, expire_on_commit=False)
 
 
 @contextmanager

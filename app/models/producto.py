@@ -2,6 +2,7 @@ from typing import List
 from sqlalchemy import ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.database import Base
+from app.models.venta import LineaVenta
 
 
 class Categoria(Base):
@@ -20,9 +21,10 @@ class Producto(Base):
     nombre: Mapped[str] = mapped_column(String(50))
     precio_garzon: Mapped[int] = mapped_column(nullable=False)
     precio_cliente: Mapped[int] = mapped_column(nullable=False)
-    imagen_producto: Mapped[str] = mapped_column(String(255))
-    categoria_id: Mapped[int] = mapped_column(ForeignKey("categorias.id"))
+    imagen_producto: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    categoria_id: Mapped[int] = mapped_column(ForeignKey("categorias.id"), index=True)
     categoria: Mapped["Categoria"] = relationship(back_populates="productos")
+    lineas_venta: Mapped[List["LineaVenta"]] = relationship(back_populates="producto")
 
     def __repr__(self) -> str:
         return f"Producto:{self.nombre} Id: {self.id}  Precio Cliente:{self.precio_cliente}"
