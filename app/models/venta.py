@@ -13,6 +13,7 @@ class Venta(Base):
     garzon_id: Mapped[int] = mapped_column(ForeignKey("garzones.id"), index=True)
     comision_pagada: Mapped[bool] = mapped_column(default=False)
     propina: Mapped[int] = mapped_column(Integer)
+    total_garzon: Mapped[int] = mapped_column(Integer)
     total_cliente: Mapped[int] = mapped_column(Integer)
     metodo_pago_id: Mapped[int] = mapped_column(
         ForeignKey("metodos_pago.id"), index=True
