@@ -12,7 +12,7 @@ class ProductoDTO(BaseModel):
     nombre: str
     precio_garzon: PositiveInt
     precio_cliente: PositiveInt
-    imagen_producto: str
+    imagen_producto: str | None = None
     categoria: CategoriaDTO
 
     model_config = ConfigDict(from_attributes=True)
