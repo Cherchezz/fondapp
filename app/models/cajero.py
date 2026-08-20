@@ -10,6 +10,8 @@ class Cajero(Base):
     nombre: Mapped[str] = mapped_column(String(30))
     apellido: Mapped[str] = mapped_column(String(30))
     rut: Mapped[str] = mapped_column(String(12), unique=True)
+    activo: Mapped[bool] = mapped_column(default=True)
+
     ventas: Mapped[List["Venta"]] = relationship(back_populates="cajero")
 
     def __repr__(self) -> str:
