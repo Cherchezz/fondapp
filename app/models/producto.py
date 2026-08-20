@@ -23,6 +23,7 @@ class Producto(Base):
     precio_cliente: Mapped[int] = mapped_column(nullable=False)
     imagen_producto: Mapped[str | None] = mapped_column(String(255), nullable=True)
     categoria_id: Mapped[int] = mapped_column(ForeignKey("categorias.id"), index=True)
+    activo: Mapped[bool] = mapped_column(default=True, nullable=False)
     categoria: Mapped["Categoria"] = relationship(back_populates="productos")
     lineas_venta: Mapped[List["LineaVenta"]] = relationship(back_populates="producto")
 
