@@ -13,8 +13,8 @@ class VentaDTO(BaseModel):
     lineas_venta: list["LineaVentaDTO"] = []
     comision_pagada: bool
     propina: NonNegativeInt
-    total_garzon: PositiveInt
-    total_cliente: PositiveInt
+    total_garzon: NonNegativeInt
+    total_cliente: NonNegativeInt
     anulada: bool
     created_at: datetime
     updated_at: datetime
@@ -28,8 +28,8 @@ class LineaVentaDTO(BaseModel):
     precio_cliente: PositiveInt
     precio_garzon: PositiveInt
     cantidad: PositiveInt
-    subtotal_garzon: PositiveInt
-    subtotal_cliente: PositiveInt
+    subtotal_garzon: NonNegativeInt
+    subtotal_cliente: NonNegativeInt
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -39,3 +39,32 @@ class MetodoPagoDTO(BaseModel):
     nombre: str
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class MetodoPagoCreateDTO(BaseModel):
+    nombre: str
+
+
+class LineaVentaCreateDTO(BaseModel):
+    producto_id: int
+    cantidad: PositiveInt
+
+
+class VentaCreateDTO(BaseModel):
+    numero_caja: int
+    cajero_id: int
+    garzon_id: int
+    metodo_pago_id: int
+    propina: NonNegativeInt = 0
+    lineas: list[LineaVentaCreateDTO]
+
+
+class ResumenGarzonDTO(BaseModel):
+    garzon_id: int
+    nombre_completo: str
+    ventas_count: int
+    total_ventas_cliente: NonNegativeInt
+    comisiones_totales: NonNegativeInt
+    comisiones_pendientes: NonNegativeInt
+    comisiones_pagadas: NonNegativeInt
+
