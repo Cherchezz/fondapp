@@ -45,6 +45,11 @@ class MetodoPagoCreateDTO(BaseModel):
     nombre: str
 
 
+class MetodoPagoUpdateDTO(BaseModel):
+    nombre: str | None = None
+
+
+
 class LineaVentaCreateDTO(BaseModel):
     producto_id: int
     cantidad: PositiveInt
