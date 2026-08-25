@@ -1,5 +1,6 @@
 from escpos.printer import Usb
 from app.dto.ventaDTO import VentaDTO
+from app.utils.date_utils import formatear_fecha_local
 from settings import PRINTER, NAME
 
 ANCHO_TICKET = PRINTER["columnas"]
@@ -17,11 +18,7 @@ def obtener_impresora() -> Usb:
 
 def formatear_ticket_venta(venta: VentaDTO) -> str:
     """Formatea los datos de la venta en un ticket de 48 columnas."""
-    fecha_hora_str = (
-        venta.created_at.strftime("%d/%m/%Y %H:%M")
-        if hasattr(venta.created_at, "strftime")
-        else str(venta.created_at or "")
-    )
+    fecha_hora_str = formatear_fecha_local(venta.created_at)
     lineas = [
         "=" * ANCHO_TICKET,
         NAME.center(ANCHO_TICKET),
@@ -59,17 +56,13 @@ def formatear_ticket_venta(venta: VentaDTO) -> str:
 
 def formatear_ticket_garzon(venta: VentaDTO) -> str:
     """Formatea el ticket resumen para el garzón (48 columnas)."""
-    fecha_hora_str = (
-        venta.created_at.strftime("%d/%m/%Y %H:%M")
-        if hasattr(venta.created_at, "strftime")
-        else str(venta.created_at or "")
-    )
+    fecha_hora_str = formatear_fecha_local(venta.created_at)
     cajero_id = getattr(venta, "cajero_id", getattr(venta.cajero, "id", ""))
     garzon_id = getattr(venta, "garzon_id", getattr(venta.garzon, "id", ""))
 
     lineas = [
         "=" * ANCHO_TICKET,
-        "TICKET GARZÓN".center(ANCHO_TICKET),
+        "TICKET GARZON".center(ANCHO_TICKET),
         "=" * ANCHO_TICKET,
         f"Ticket N°: {venta.id}".ljust(24) + f"Caja: {venta.numero_caja}".rjust(24),
         f"Fecha: {fecha_hora_str}".ljust(ANCHO_TICKET),
@@ -112,11 +105,7 @@ def formatear_comanda(venta: VentaDTO) -> dict[str, str]:
     """Formatea comandas separadas por categoría de producto en tickets de 48 columnas.
     Retorna un diccionario {nombre_categoria: texto_comanda}.
     """
-    fecha_hora_str = (
-        venta.created_at.strftime("%d/%m/%Y %H:%M")
-        if hasattr(venta.created_at, "strftime")
-        else str(venta.created_at or "")
-    )
+    fecha_hora_str = formatear_fecha_local(venta.created_at)
     garzon_id = getattr(venta, "garzon_id", getattr(venta.garzon, "id", ""))
 
     # Agrupar productos por categoría
