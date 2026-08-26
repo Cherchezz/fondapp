@@ -8,3 +8,5 @@ wheels/
 database/
 # Virtual environments
 .venv
+DB_FONDA.DB
+uploads
