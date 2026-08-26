@@ -16,7 +16,7 @@ def obtener_impresora() -> Usb:
     )
 
 
-def formatear_ticket_venta(venta: VentaDTO) -> str:
+def formatear_ticket_venta(venta: VentaDTO) -> str: 
     """Formatea los datos de la venta en un ticket de 48 columnas."""
     fecha_hora_str = formatear_fecha_local(venta.created_at)
     lineas = [
@@ -25,7 +25,8 @@ def formatear_ticket_venta(venta: VentaDTO) -> str:
         "=" * ANCHO_TICKET,
         f"Ticket N°: {venta.id}".ljust(24) + f"Caja: {venta.numero_caja}".rjust(24),
         f"Fecha: {fecha_hora_str}".ljust(ANCHO_TICKET),
-        f"Cajero: {venta.cajero_id} - {venta.cajero.nombre} {venta.cajero.apellido}".ljust(24) + f"Garzon: ID: {venta.garzon_id} {venta.garzon.nombre} {venta.garzon.apellido}".rjust(24),
+        f"Cajero: {venta.cajero_id} - {venta.cajero.nombre} {venta.cajero.apellido}".ljust(24),
+        f"Garzon: {venta.garzon_id} - {venta.garzon.nombre} {venta.garzon.apellido}".rjust(24),
         "-" * ANCHO_TICKET,
         "CANT PRODUCTO".ljust(28) + "P.UNIT".rjust(9) + "SUBTOTAL".rjust(11),
         "-" * ANCHO_TICKET,
@@ -66,36 +67,35 @@ def formatear_ticket_garzon(venta: VentaDTO) -> str:
         "=" * ANCHO_TICKET,
         f"Ticket N°: {venta.id}".ljust(24) + f"Caja: {venta.numero_caja}".rjust(24),
         f"Fecha: {fecha_hora_str}".ljust(ANCHO_TICKET),
-        f"Garzón: ID: {garzon_id} - {venta.garzon.nombre} {venta.garzon.apellido}".ljust(ANCHO_TICKET),
-        f"Cajero: ID: {cajero_id} - {venta.cajero.nombre} {venta.cajero.apellido}".ljust(ANCHO_TICKET),
+        f"Cajero: {cajero_id} - {venta.cajero.nombre} {venta.cajero.apellido}".ljust(ANCHO_TICKET),
+        f"Garzon: {garzon_id} - {venta.garzon.nombre} {venta.garzon.apellido}".ljust(ANCHO_TICKET),
         "-" * ANCHO_TICKET,
-        "CANT PRODUCTO".ljust(22) + "P.GARZ".rjust(8) + "COMIS".rjust(8) + "SUBTOTAL".rjust(10),
+        "CANT PRODUCTO".ljust(22) + "P.Cliet".rjust(8) + "COMIS".rjust(8) + "SUBTOTAL".rjust(10),
         "-" * ANCHO_TICKET,
     ]
 
     total_comision = 0
     for item in venta.lineas_venta:
-        comision_item = (item.precio_cliente - item.precio_garzon) * item.cantidad
-        total_comision += comision_item
+        comision_item = (item.precio_cliente - item.precio_garzon)
+        sub_total_comision = comision_item  * item.cantidad
+        total_comision += comision_item  * item.cantidad
 
         cant_prod = f"{item.cantidad}x  {item.producto.nombre}"[:21].ljust(22)
-        p_garzon = f"${item.precio_garzon:,}".replace(",", ".").rjust(8)
+        p_cliente = f"${item.precio_cliente:,}".replace(",", ".").rjust(8)
         comis_str = f"${comision_item:,}".replace(",", ".").rjust(8)
-        subtotal_str = f"${item.subtotal_garzon:,}".replace(",", ".").rjust(10)
-        lineas.append(f"{cant_prod}{p_garzon}{comis_str}{subtotal_str}")
+        subtotal_str = f"${sub_total_comision:,}".replace(",", ".").rjust(10)
+        lineas.append(f"{cant_prod}{p_cliente}{comis_str}{subtotal_str}")
 
     lineas.append("-" * ANCHO_TICKET)
 
-    subtotal_garzon_val = f"${venta.total_garzon:,}".replace(",", ".")
     comision_val = f"${total_comision:,}".replace(",", ".")
     propina_val = f"${venta.propina:,}".replace(",", ".")
-    total_garzon_final = f"${venta.total_garzon + venta.propina:,}".replace(",", ".")
+    total_garzon_final = f"${total_comision + venta.propina:,}".replace(",", ".") 
 
-    lineas.append("Subtotal Garzón:".ljust(37) + subtotal_garzon_val.rjust(11))
-    lineas.append("Comisión Garzón:".ljust(37) + comision_val.rjust(11))
+    lineas.append("Comision Garzon:".ljust(37) + comision_val.rjust(11))
     lineas.append("Propina:".ljust(37) + propina_val.rjust(11))
     lineas.append("-" * ANCHO_TICKET)
-    lineas.append("TOTAL GARZÓN:".ljust(37) + total_garzon_final.rjust(11))
+    lineas.append("TOTAL GARZON:".ljust(37) + total_garzon_final.rjust(11))
     lineas.append("=" * ANCHO_TICKET)
 
     return "\n".join(lineas)
@@ -128,7 +128,7 @@ def formatear_comanda(venta: VentaDTO) -> dict[str, str]:
             "=" * ANCHO_TICKET,
             f"Ticket N°: {venta.id}".ljust(24) + f"Caja: {venta.numero_caja}".rjust(24),
             f"Fecha: {fecha_hora_str}".ljust(ANCHO_TICKET),
-            f"Garzón: ID: {garzon_id} - {venta.garzon.nombre} {venta.garzon.apellido}".ljust(ANCHO_TICKET),
+            f"Garzon: {garzon_id} - {venta.garzon.nombre} {venta.garzon.apellido}".ljust(ANCHO_TICKET),
             "-" * ANCHO_TICKET,
             "CANT".ljust(6) + "PRODUCTO".ljust(42),
             "-" * ANCHO_TICKET,
@@ -171,10 +171,10 @@ def imprimir_ticket_venta(venta: VentaDTO, cortar: bool = True) -> bool:
         printer.text(formatear_ticket_venta(venta) + "\n")
         if cortar:
             printer.cut()
-        printer.text(formatear_ticket_garzon(venta) + "\n")
+        #printer.text(formatear_ticket_garzon(venta) + "\n")
         if cortar:
             printer.cut()
-        imprimir_comanda(venta, cortar=cortar, printer=printer)
+        #imprimir_comanda(venta, cortar=cortar, printer=printer)
 
         return True
     finally:
