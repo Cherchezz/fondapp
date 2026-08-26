@@ -36,11 +36,9 @@ class ProductosView(ft.Container):
 
             total_prods = len(prods)
             total_cats = len(cats)
-            avg_price = sum(p.precio_cliente for p in prods) / total_prods if total_prods > 0 else 0
 
             self.kpi_prods_val.value = str(total_prods)
             self.kpi_cats_val.value = str(total_cats)
-            self.kpi_avg_val.value = f"${avg_price:,.0f}".replace(",", ".")
             self.app_page.update()
         except Exception as ex:
             print(f"Error al actualizar KPI: {ex}")
@@ -513,7 +511,6 @@ class ProductosView(ft.Container):
         # 1. Header con Resumen KPI
         self.kpi_prods_val = ft.Text("0", size=22, weight=ft.FontWeight.BOLD, color=ft.Colors.DEEP_ORANGE_300)
         self.kpi_cats_val = ft.Text("0", size=22, weight=ft.FontWeight.BOLD, color=ft.Colors.BLUE_300)
-        self.kpi_avg_val = ft.Text("$0", size=22, weight=ft.FontWeight.BOLD, color=ft.Colors.GREEN_300)
 
         card_kpi_prods = ft.Container(
             expand=True,
@@ -553,25 +550,6 @@ class ProductosView(ft.Container):
             ),
         )
 
-        card_kpi_avg = ft.Container(
-            expand=True,
-            padding=14,
-            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
-            border_radius=10,
-            content=ft.Row(
-                controls=[
-                    ft.Icon(ft.Icons.ATTACH_MONEY, color=ft.Colors.GREEN_400, size=32),
-                    ft.Column(
-                        controls=[
-                            ft.Text("Precio Promedio", size=12, color=ft.Colors.GREY_400),
-                            self.kpi_avg_val,
-                        ],
-                        spacing=0,
-                    ),
-                ]
-            ),
-        )
-
         header_container = ft.Container(
             padding=14,
             bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
@@ -591,7 +569,7 @@ class ProductosView(ft.Container):
                         ]
                     ),
                     ft.Divider(height=10, color=ft.Colors.TRANSPARENT),
-                    ft.Row(controls=[card_kpi_prods, card_kpi_cats, card_kpi_avg], spacing=12),
+                    ft.Row(controls=[card_kpi_prods, card_kpi_cats], spacing=12),
                 ]
             ),
         )
