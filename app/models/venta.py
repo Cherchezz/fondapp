@@ -66,7 +66,8 @@ class MetodoPago(Base):
     __tablename__ = "metodos_pago"
     id: Mapped[int] = mapped_column(primary_key=True)
     nombre: Mapped[str] = mapped_column(String(20))
+    permite_vuelto: Mapped[bool] = mapped_column(default=False, nullable=False)
     ventas: Mapped[List["Venta"]] = relationship(back_populates="metodo_pago")
 
     def __repr__(self) -> str:
-        return f"MetodoPago(id:{self.id},nombre:{self.nombre} )"
+        return f"MetodoPago(id:{self.id}, nombre:{self.nombre}, permite_vuelto:{self.permite_vuelto})"

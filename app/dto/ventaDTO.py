@@ -10,11 +10,14 @@ class VentaDTO(BaseModel):
     numero_caja: int
     cajero: CajeroDTO
     garzon: GarzonDTO
+    metodo_pago: "MetodoPagoDTO | None" = None
     lineas_venta: list["LineaVentaDTO"] = []
     comision_pagada: bool
     propina: NonNegativeInt
     total_garzon: NonNegativeInt
     total_cliente: NonNegativeInt
+    monto_recibido: NonNegativeInt = 0
+    vuelto: NonNegativeInt = 0
     anulada: bool
     created_at: datetime
     updated_at: datetime
@@ -37,16 +40,19 @@ class LineaVentaDTO(BaseModel):
 class MetodoPagoDTO(BaseModel):
     id: int
     nombre: str
+    permite_vuelto: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 
 
 class MetodoPagoCreateDTO(BaseModel):
     nombre: str
+    permite_vuelto: bool = False
 
 
 class MetodoPagoUpdateDTO(BaseModel):
     nombre: str | None = None
+    permite_vuelto: bool | None = None
 
 
 
@@ -61,6 +67,8 @@ class VentaCreateDTO(BaseModel):
     garzon_id: int
     metodo_pago_id: int
     propina: NonNegativeInt = 0
+    monto_recibido: NonNegativeInt = 0
+    vuelto: NonNegativeInt = 0
     lineas: list[LineaVentaCreateDTO]
 
 

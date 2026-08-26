@@ -20,14 +20,19 @@ def obtener_impresora() -> Usb:
 def formatear_ticket_venta(venta: VentaDTO) -> str: 
     """Formatea los datos de la venta en un ticket de 48 columnas."""
     fecha_hora_str = formatear_fecha_local(venta.created_at)
+    cajero_id = getattr(venta, "cajero_id", getattr(venta.cajero, "id", ""))
+    garzon_id = getattr(venta, "garzon_id", getattr(venta.garzon, "id", ""))
+    metodo_nombre = venta.metodo_pago.nombre if hasattr(venta, "metodo_pago") and venta.metodo_pago else "Efectivo"
+
     lineas = [
         "=" * ANCHO_TICKET,
         NAME.center(ANCHO_TICKET),
         "=" * ANCHO_TICKET,
         f"Ticket N°: {venta.id}".ljust(24) + f"Caja: {venta.numero_caja}".rjust(24),
         f"Fecha: {fecha_hora_str}".ljust(ANCHO_TICKET),
-        f"Cajero: {venta.cajero_id} - {venta.cajero.nombre} {venta.cajero.apellido}".ljust(24),
-        f"Garzon: {venta.garzon_id} - {venta.garzon.nombre} {venta.garzon.apellido}".rjust(24),
+        f"Cajero: {cajero_id} - {venta.cajero.nombre} {venta.cajero.apellido}".ljust(ANCHO_TICKET),
+        f"Garzon: {garzon_id} - {venta.garzon.nombre} {venta.garzon.apellido}".ljust(ANCHO_TICKET),
+        f"Forma de Pago: {metodo_nombre}".ljust(ANCHO_TICKET),
         "-" * ANCHO_TICKET,
         "CANT PRODUCTO".ljust(28) + "P.UNIT".rjust(9) + "SUBTOTAL".rjust(11),
         "-" * ANCHO_TICKET,
@@ -45,11 +50,24 @@ def formatear_ticket_venta(venta: VentaDTO) -> str:
         subtotal_val = f"${venta.total_cliente - venta.propina:,}".replace(",", ".")
         propina_val = f"${venta.propina:,}".replace(",", ".")
         lineas.append("Subtotal:".ljust(37) + subtotal_val.rjust(11))
-        lineas.append("Propina:".ljust(37) + propina_val.rjust(11))
+        lineas.append("Propina (10%):".ljust(37) + propina_val.rjust(11))
         lineas.append("-" * ANCHO_TICKET)
 
     total_val = f"${venta.total_cliente:,}".replace(",", ".")
     lineas.append("TOTAL:".ljust(37) + total_val.rjust(11))
+
+    monto_recibido = getattr(venta, "monto_recibido", 0)
+    vuelto = getattr(venta, "vuelto", 0)
+
+    if monto_recibido > 0:
+        recibido_val = f"${monto_recibido:,}".replace(",", ".")
+        vuelto_val = f"${vuelto:,}".replace(",", ".")
+        lineas.append("Paga con:".ljust(37) + recibido_val.rjust(11))
+        lineas.append("Vuelto:".ljust(37) + vuelto_val.rjust(11))
+    elif hasattr(venta, "metodo_pago") and venta.metodo_pago and getattr(venta.metodo_pago, "permite_vuelto", False):
+        vuelto_val = f"${vuelto:,}".replace(",", ".")
+        lineas.append("Vuelto:".ljust(37) + vuelto_val.rjust(11))
+
     lineas.append("=" * ANCHO_TICKET)
     lineas.append("Gracias por su preferencia".center(ANCHO_TICKET))
 
@@ -64,7 +82,7 @@ def formatear_ticket_garzon(venta: VentaDTO) -> str:
 
     lineas = [
         "=" * ANCHO_TICKET,
-        "TICKET GARZON".center(ANCHO_TICKET),
+        "TICKET GARZÓN".center(ANCHO_TICKET),
         "=" * ANCHO_TICKET,
         f"Ticket N°: {venta.id}".ljust(24) + f"Caja: {venta.numero_caja}".rjust(24),
         f"Fecha: {fecha_hora_str}".ljust(ANCHO_TICKET),

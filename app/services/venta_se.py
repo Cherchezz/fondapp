@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 from app.dto.cajaDTO import CajaDTO, CajaCreateDTO, CajaUpdateDTO
 from app.dto.ventaDTO import (
@@ -35,7 +35,7 @@ def crear_metodo_pago(data: MetodoPagoCreateDTO, db: Session | None = None) -> M
         existing = s.scalar(select(MetodoPago).where(MetodoPago.nombre == data.nombre))
         if existing:
             raise ValueError(f"Ya existe un método de pago con el nombre '{data.nombre}'")
-        metodo = MetodoPago(nombre=data.nombre)
+        metodo = MetodoPago(nombre=data.nombre, permite_vuelto=data.permite_vuelto)
         s.add(metodo)
         s.commit()
         s.refresh(metodo)
@@ -83,6 +83,8 @@ def actualizar_metodo_pago(
             if existing:
                 raise ValueError(f"Ya existe un método de pago con el nombre '{data.nombre}'")
             metodo.nombre = data.nombre
+        if data.permite_vuelto is not None:
+            metodo.permite_vuelto = data.permite_vuelto
         s.commit()
         s.refresh(metodo)
         return MetodoPagoDTO.model_validate(metodo)
@@ -154,7 +156,7 @@ def crear_venta(data: VentaCreateDTO, db: Session | None = None) -> VentaDTO:
                 raise ValueError(f"El producto con ID {item.producto_id} no existe")
 
             subtotal_cliente = producto.precio_cliente * item.cantidad
-            subtotal_garzon = producto.precio_garzon * item.cantidad
+            subtotal_garzon = (producto.precio_cliente - producto.precio_garzon) * item.cantidad
 
             total_cliente_acumulado += subtotal_cliente
             total_garzon_acumulado += subtotal_garzon
@@ -186,7 +188,7 @@ def crear_venta(data: VentaCreateDTO, db: Session | None = None) -> VentaDTO:
         s.commit()
     
         # Imprimir DESPUÉS del commit exitoso
-        impresora_se.imprimir_ticket_venta(venta)
+        #impresora_se.imprimir_ticket_venta(venta)
 
 
 
@@ -214,13 +216,16 @@ def obtener_venta(venta_id: int, db: Session | None = None) -> VentaDTO | None:
         return _logic(db_session)
 
 
-def listar_ventas(
+def listar_ventas_paginadas(
+    page: int = 1,
+    page_size: int = 10,
     cajero_id: int | None = None,
     garzon_id: int | None = None,
     solo_activas: bool = False,
+    query_search: str | None = None,
     db: Session | None = None,
-) -> list[VentaDTO]:
-    def _logic(s: Session) -> list[VentaDTO]:
+) -> tuple[list[VentaDTO], int, int]:
+    def _logic(s: Session) -> tuple[list[VentaDTO], int, int]:
         stmt = _eager_load_venta_query()
         if cajero_id is not None:
             stmt = stmt.where(Venta.cajero_id == cajero_id)
@@ -228,14 +233,47 @@ def listar_ventas(
             stmt = stmt.where(Venta.garzon_id == garzon_id)
         if solo_activas:
             stmt = stmt.where(Venta.anulada.is_(False))
-        stmt = stmt.order_by(Venta.id.desc())
+        if query_search and query_search.strip():
+            q = query_search.strip()
+            if q.isdigit():
+                stmt = stmt.where(Venta.id == int(q))
+
+        # Contar total de registros
+        count_stmt = select(func.count(Venta.id))
+        if cajero_id is not None:
+            count_stmt = count_stmt.where(Venta.cajero_id == cajero_id)
+        if garzon_id is not None:
+            count_stmt = count_stmt.where(Venta.garzon_id == garzon_id)
+        if solo_activas:
+            count_stmt = count_stmt.where(Venta.anulada.is_(False))
+        if query_search and query_search.strip().isdigit():
+            count_stmt = count_stmt.where(Venta.id == int(query_search.strip()))
+
+        total_count = s.scalar(count_stmt) or 0
+        total_pages = max(1, (total_count + page_size - 1) // page_size)
+
+        offset = (max(1, page) - 1) * page_size
+        stmt = stmt.order_by(Venta.id.desc()).offset(offset).limit(page_size)
         ventas = s.scalars(stmt).unique().all()
-        return [VentaDTO.model_validate(v) for v in ventas]
+
+        return [VentaDTO.model_validate(v) for v in ventas], total_count, total_pages
 
     if db is not None:
         return _logic(db)
     with default_sessionmaker() as db_session:
         return _logic(db_session)
+
+
+def listar_ventas(
+    cajero_id: int | None = None,
+    garzon_id: int | None = None,
+    solo_activas: bool = False,
+    db: Session | None = None,
+) -> list[VentaDTO]:
+    ventas, _, _ = listar_ventas_paginadas(
+        page=1, page_size=100000, cajero_id=cajero_id, garzon_id=garzon_id, solo_activas=solo_activas, db=db
+    )
+    return ventas
 
 
 def anular_venta(venta_id: int, db: Session | None = None) -> VentaDTO | None:

@@ -1,0 +1,1066 @@
+import flet as ft
+
+from app.dto.ventaDTO import LineaVentaCreateDTO, VentaCreateDTO
+import app.services.cajero_se as cajero_se
+import app.services.garzon_se as garzon_se
+import app.services.producto_se as producto_se
+import app.services.venta_se as venta_se
+import app.services.impresora_se as impresora_se
+
+class PosView(ft.Container):
+    """Vista de Punto de Venta (POS) con caja automática por id_machine,
+
+    login de cajero por RUT en sesión y selección rápida de garzones con buscador emergente.
+    """
+
+    def __init__(self, page: ft.Page):
+        super().__init__(expand=True)
+        self.app_page = page
+
+        # Estado de sesión y datos
+        self.caja_local = None
+        self.cajero_actual = None
+        self.garzon_actual = None
+        self.carrito = {}  # {producto_id: {"producto": ProductoDTO, "cantidad": int}}
+        self.categoria_seleccionada_id = None
+        self.auto_propina_10 = False
+
+        self.garzones = []
+        self.productos = []
+        self.categorias = []
+        self.metodos_pago = []
+
+        self.init_ui()
+
+    def load_data(self):
+        # 1. Obtener/crear la caja local según el /etc/machine-id de la computadora
+        try:
+            self.caja_local = venta_se.obtener_o_crear_caja_local()
+            self.badge_caja.value = f"Caja N° {self.caja_local.id}"
+        except Exception as ex:
+            self.badge_caja.value = "Caja N° 1 (Default)"
+
+        # 2. Cargar listas de catálogo, garzones y métodos de pago
+        self.garzones = garzon_se.listar_garzones(solo_activos=True)
+        self.metodos_pago = venta_se.listar_metodos_pago()
+        self.categorias = producto_se.listar_categorias()
+        self.productos = producto_se.listar_productos(solo_activos=True)
+
+        # Poblar Selector de Método de Pago
+        self.dd_metodo.options = [
+            ft.dropdown.Option(str(m.id), m.nombre) for m in self.metodos_pago
+        ]
+        if self.metodos_pago:
+            self.dd_metodo.value = str(self.metodos_pago[0].id)
+            self.on_metodo_changed()
+
+        # Renderizar vistas
+        self.render_category_chips()
+        self.render_products_grid()
+        self.update_cart_ui()
+        self.update_garzon_button_label()
+
+        # 3. Validar si requiere inicio de sesión de Cajero por RUT
+        if self.cajero_actual is None:
+            self.mostrar_modal_login_cajero()
+        else:
+            self.update_cajero_label()
+
+        if hasattr(self, "app_page") and self.app_page:
+            self.app_page.update()
+
+    # --- Autenticación de Cajero por RUT ---
+
+    # --- Autenticación de Cajero por RUT / Modal Interactivo ---
+
+    def mostrar_modal_login_cajero(self, e=None):
+        self.tf_search_cajero.value = ""
+        self.tf_login_rut.value = ""
+        self.render_cajeros_grid()
+        self.dlg_cajero.open = True
+        self.app_page.update()
+
+    def filtrar_cajeros(self, e):
+        query = self.tf_search_cajero.value.lower().strip()
+        self.render_cajeros_grid(query)
+        self.app_page.update()
+
+    def render_cajeros_grid(self, filter_text=""):
+        cajeros_activos = cajero_se.listar_cajeros(solo_activos=True)
+        filtered = [
+            c
+            for c in cajeros_activos
+            if not filter_text
+            or filter_text in c.nombre.lower()
+            or filter_text in c.apellido.lower()
+            or filter_text in c.rut.lower()
+            or filter_text in str(c.id)
+        ]
+
+        controls = []
+        for c in filtered:
+            is_selected = (
+                self.cajero_actual and self.cajero_actual.id == c.id
+            )
+            controls.append(
+                ft.Card(
+                    content=ft.Container(
+                        padding=10,
+                        width=210,
+                        border_radius=8,
+                        bgcolor=ft.Colors.BLUE_900
+                        if is_selected
+                        else ft.Colors.SURFACE_CONTAINER_HIGH,
+                        content=ft.Column(
+                            controls=[
+                                ft.Row(
+                                    controls=[
+                                        ft.Icon(
+                                            ft.Icons.ACCOUNT_CIRCLE,
+                                            color=ft.Colors.WHITE
+                                            if is_selected
+                                            else ft.Colors.BLUE_300,
+                                        ),
+                                        ft.Text(
+                                            f"ID #{c.id}",
+                                            size=11,
+                                            color=ft.Colors.WHITE70,
+                                        ),
+                                    ],
+                                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                                ),
+                                ft.Text(
+                                    f"{c.nombre} {c.apellido}",
+                                    weight=ft.FontWeight.BOLD,
+                                    size=14,
+                                    max_lines=2,
+                                    overflow=ft.TextOverflow.ELLIPSIS,
+                                ),
+                                ft.Text(
+                                    f"RUT: {c.rut}",
+                                    size=11,
+                                    color=ft.Colors.GREY_400,
+                                ),
+                                ft.ElevatedButton(
+                                    "Iniciar Sesión"
+                                    if not is_selected
+                                    else "Activo",
+                                    icon=ft.Icons.CHECK if is_selected else None,
+                                    style=ft.ButtonStyle(
+                                        color=ft.Colors.WHITE,
+                                        bgcolor=ft.Colors.GREEN_600
+                                        if is_selected
+                                        else ft.Colors.BLUE_700,
+                                    ),
+                                    on_click=lambda e, cajero_obj=c: self.seleccionar_cajero_directo(
+                                        cajero_obj
+                                    ),
+                                ),
+                            ],
+                            spacing=6,
+                        ),
+                    )
+                )
+            )
+
+        if not controls:
+            controls.append(
+                ft.Container(
+                    padding=20,
+                    content=ft.Text(
+                        "No se encontraron cajeros activos que coincidan con la búsqueda.",
+                        color=ft.Colors.GREY_400,
+                    ),
+                )
+            )
+
+        self.grid_cajeros.controls = controls
+
+    def seleccionar_cajero_directo(self, cajero_obj):
+        self.cajero_actual = cajero_obj
+        self.dlg_cajero.open = False
+        self.update_cajero_label()
+        self.show_snack(
+            f"Sesión iniciada: Cajero {cajero_obj.nombre} {cajero_obj.apellido}"
+        )
+        self.app_page.update()
+
+    def login_cajero_por_rut(self, e=None):
+        rut_ingresado = self.tf_login_rut.value.strip()
+
+        if not rut_ingresado:
+            self.show_snack("Ingrese un RUT de cajero", is_error=True)
+            return
+
+        cajero = cajero_se.obtener_cajero_por_rut(rut_ingresado)
+        if not cajero:
+            self.show_snack(
+                f"No existe ningún cajero registrado con el RUT '{rut_ingresado}'",
+                is_error=True,
+            )
+            return
+
+        if not cajero.activo:
+            self.show_snack(
+                f"El cajero '{cajero.nombre} {cajero.apellido}' está inactivo",
+                is_error=True,
+            )
+            return
+
+        self.seleccionar_cajero_directo(cajero)
+
+    def update_cajero_label(self):
+        caja_str = f"Caja N° {self.caja_local.id}" if self.caja_local else "Caja N° 1"
+        if self.cajero_actual:
+            cajero_name = f"{self.cajero_actual.nombre} {self.cajero_actual.apellido}"
+            self.badge_caja.value = f"{caja_str}   |   Cajero: {cajero_name}"
+            self.btn_cajero_status.text = f"Cajero: {cajero_name}"
+            self.btn_cajero_status.icon = ft.Icons.ACCOUNT_CIRCLE
+            self.btn_cajero_status.style = ft.ButtonStyle(
+                color=ft.Colors.WHITE, bgcolor=ft.Colors.GREY_800
+            )
+        else:
+            self.badge_caja.value = f"{caja_str}   |   Cajero: (Sin Sesión)"
+            self.btn_cajero_status.text = "Ingresar Cajero (RUT)"
+            self.btn_cajero_status.icon = ft.Icons.LOCK
+            self.btn_cajero_status.style = ft.ButtonStyle(
+                color=ft.Colors.WHITE, bgcolor=ft.Colors.BLUE_700
+            )
+        if hasattr(self, "app_page") and self.app_page:
+            self.app_page.update()
+
+    # --- Seleccionador Rápido de Garzón (>80 Garzones) ---
+
+    def abrir_modal_garzon(self, e=None):
+        self.tf_search_garzon.value = ""
+        self.render_garzones_grid()
+        self.dlg_garzon.open = True
+        self.app_page.update()
+
+    def filtrar_garzones(self, e):
+        query = self.tf_search_garzon.value.lower().strip()
+        self.render_garzones_grid(query)
+        self.app_page.update()
+
+    def render_garzones_grid(self, filter_text=""):
+        filtered = [
+            g
+            for g in self.garzones
+            if not filter_text
+            or filter_text in g.nombre.lower()
+            or filter_text in g.apellido.lower()
+            or filter_text in g.rut.lower()
+            or filter_text in str(g.id)
+        ]
+
+        controls = []
+        for g in filtered:
+            is_selected = (
+                self.garzon_actual and self.garzon_actual.id == g.id
+            )
+            controls.append(
+                ft.Card(
+                    content=ft.Container(
+                        padding=10,
+                        width=210,
+                        border_radius=8,
+                        bgcolor=ft.Colors.DEEP_ORANGE_900
+                        if is_selected
+                        else ft.Colors.SURFACE_CONTAINER_HIGH,
+                        content=ft.Column(
+                            controls=[
+                                ft.Row(
+                                    controls=[
+                                        ft.Icon(
+                                            ft.Icons.PERSON,
+                                            color=ft.Colors.WHITE
+                                            if is_selected
+                                            else ft.Colors.ORANGE_300,
+                                        ),
+                                        ft.Text(
+                                            f"ID #{g.id}",
+                                            size=11,
+                                            color=ft.Colors.WHITE70,
+                                        ),
+                                    ],
+                                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                                ),
+                                ft.Text(
+                                    f"{g.nombre} {g.apellido}",
+                                    weight=ft.FontWeight.BOLD,
+                                    size=14,
+                                    max_lines=2,
+                                    overflow=ft.TextOverflow.ELLIPSIS,
+                                ),
+                                ft.Text(
+                                    f"RUT: {g.rut}",
+                                    size=11,
+                                    color=ft.Colors.GREY_400,
+                                ),
+                                ft.ElevatedButton(
+                                    "Seleccionar"
+                                    if not is_selected
+                                    else "Seleccionado",
+                                    icon=ft.Icons.CHECK if is_selected else None,
+                                    style=ft.ButtonStyle(
+                                        color=ft.Colors.WHITE,
+                                        bgcolor=ft.Colors.GREEN_600
+                                        if is_selected
+                                        else ft.Colors.ORANGE_700,
+                                    ),
+                                    on_click=lambda e, garzon_obj=g: self.seleccionar_garzon(
+                                        garzon_obj
+                                    ),
+                                ),
+                            ],
+                            spacing=6,
+                        ),
+                    )
+                )
+            )
+
+        if not controls:
+            controls.append(
+                ft.Container(
+                    padding=20,
+                    content=ft.Text(
+                        "No se encontraron garzones que coincidan con la búsqueda.",
+                        color=ft.Colors.GREY_400,
+                    ),
+                )
+            )
+
+        self.grid_garzones.controls = controls
+
+    def seleccionar_garzon(self, garzon_obj):
+        self.garzon_actual = garzon_obj
+        self.dlg_garzon.open = False
+        self.update_garzon_button_label()
+        self.show_snack(
+            f"Garzón seleccionado: {garzon_obj.nombre} {garzon_obj.apellido}"
+        )
+        self.app_page.update()
+
+    def update_garzon_button_label(self):
+        if self.garzon_actual:
+            self.btn_garzon_select.text = f"Garzón: {self.garzon_actual.nombre} {self.garzon_actual.apellido}"
+            self.btn_garzon_select.icon = ft.Icons.CHECK_CIRCLE
+            self.btn_garzon_select.style = ft.ButtonStyle(
+                color=ft.Colors.WHITE, bgcolor=ft.Colors.GREY_800
+            )
+        else:
+            self.btn_garzon_select.text = "Seleccionar Garzón (F2 / Click)"
+            self.btn_garzon_select.icon = ft.Icons.PERSON_SEARCH
+            self.btn_garzon_select.style = ft.ButtonStyle(
+                color=ft.Colors.WHITE, bgcolor=ft.Colors.DEEP_ORANGE_600
+            )
+        if hasattr(self, "app_page") and self.app_page:
+            self.app_page.update()
+
+    # --- Catálogo y Carrito de Compras ---
+
+    def render_category_chips(self):
+        chips = [
+            ft.Chip(
+                label=ft.Text("Todos"),
+                selected=self.categoria_seleccionada_id is None,
+                on_select=lambda e, cid=None: self.filter_category(cid),
+            )
+        ]
+        for cat in self.categorias:
+            chips.append(
+                ft.Chip(
+                    label=ft.Text(cat.nombre),
+                    selected=self.categoria_seleccionada_id == cat.id,
+                    on_select=lambda e, cid=cat.id: self.filter_category(cid),
+                )
+            )
+        self.row_categories.controls = chips
+
+    def filter_category(self, cat_id):
+        self.categoria_seleccionada_id = cat_id
+        self.render_category_chips()
+        self.render_products_grid()
+        self.app_page.update()
+
+    def render_products_grid(self):
+        filtered = [
+            p
+            for p in self.productos
+            if self.categoria_seleccionada_id is None
+            or p.categoria.id == self.categoria_seleccionada_id
+        ]
+        cards = []
+        for prod in filtered:
+            if prod.imagen_producto:
+                img_widget = ft.Image(
+                    src=prod.imagen_producto,
+                    width=150,
+                    height=90,
+                    fit="cover",
+                    border_radius=6,
+                )
+            else:
+                img_widget = ft.Icon(
+                    ft.Icons.RESTAURANT_MENU, size=40, color=ft.Colors.AMBER_400
+                )
+
+            comision_unit = prod.precio_cliente - prod.precio_garzon
+            cards.append(
+                ft.Card(
+                    content=ft.Container(
+                        padding=12,
+                        width=180,
+                        content=ft.Column(
+                            controls=[
+                                img_widget,
+                                ft.Text(
+                                    prod.nombre,
+                                    weight=ft.FontWeight.BOLD,
+                                    size=14,
+                                    max_lines=2,
+                                    overflow=ft.TextOverflow.ELLIPSIS,
+                                    text_align=ft.TextAlign.CENTER,
+                                ),
+                                ft.Text(
+                                    f"${prod.precio_cliente:,}".replace(",", "."),
+                                    size=16,
+                                    color=ft.Colors.GREEN_400,
+                                    weight=ft.FontWeight.BOLD,
+                                ),
+                                ft.ElevatedButton(
+                                    "Agregar",
+                                    icon=ft.Icons.ADD_SHOPPING_CART,
+                                    style=ft.ButtonStyle(
+                                        color=ft.Colors.WHITE,
+                                        bgcolor=ft.Colors.GREEN_700,
+                                    ),
+                                    on_click=lambda e, p=prod: self.add_to_cart(p),
+                                ),
+                            ],
+                            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                            spacing=6,
+                        ),
+                    )
+                )
+            )
+        self.grid_products.controls = cards
+
+    def add_to_cart(self, producto):
+        pid = producto.id
+        if pid in self.carrito:
+            self.carrito[pid]["cantidad"] += 1
+        else:
+            self.carrito[pid] = {"producto": producto, "cantidad": 1}
+        self.update_cart_ui()
+        self.app_page.update()
+
+    def modify_qty(self, producto_id, delta):
+        if producto_id in self.carrito:
+            self.carrito[producto_id]["cantidad"] += delta
+            if self.carrito[producto_id]["cantidad"] <= 0:
+                del self.carrito[producto_id]
+        self.update_cart_ui()
+        self.app_page.update()
+
+    def update_cart_ui(self):
+        cart_rows = []
+        tot_cliente = 0
+        tot_garzon = 0
+
+        for pid, item in self.carrito.items():
+            prod = item["producto"]
+            cant = item["cantidad"]
+
+            sub_cliente = prod.precio_cliente * cant
+            sub_garzon = (prod.precio_cliente - prod.precio_garzon) * cant
+
+            tot_cliente += sub_cliente
+            tot_garzon += sub_garzon
+
+            cart_rows.append(
+                ft.DataRow(
+                    cells=[
+                        ft.DataCell(
+                            ft.Text(
+                                prod.nombre,
+                                size=12,
+                                weight=ft.FontWeight.W_500,
+                            )
+                        ),
+                        ft.DataCell(
+                            ft.Row(
+                                controls=[
+                                    ft.IconButton(
+                                        ft.Icons.REMOVE,
+                                        icon_size=14,
+                                        on_click=lambda e, p_id=pid: self.modify_qty(
+                                            p_id, -1
+                                        ),
+                                    ),
+                                    ft.Text(
+                                        str(cant), weight=ft.FontWeight.BOLD
+                                    ),
+                                    ft.IconButton(
+                                        ft.Icons.ADD,
+                                        icon_size=14,
+                                        on_click=lambda e, p_id=pid: self.modify_qty(
+                                            p_id, 1
+                                        ),
+                                    ),
+                                ],
+                                spacing=2,
+                            )
+                        ),
+                        ft.DataCell(
+                            ft.Text(
+                                f"${sub_cliente:,}".replace(",", "."), size=12
+                            )
+                        ),
+                    ]
+                )
+            )
+
+        self.table_cart.rows = cart_rows
+
+        if getattr(self, "auto_propina_10", False):
+            if self.carrito:
+                propina_10 = round(tot_cliente * 0.10)
+                self.tf_propina.value = str(propina_10)
+            else:
+                self.auto_propina_10 = False
+                self.tf_propina.value = "0"
+
+        propina_val = 0
+        try:
+            propina_val = int(self.tf_propina.value or 0)
+        except ValueError:
+            pass
+
+        tot_final_cliente = tot_cliente + propina_val
+        tot_final_garzon = tot_garzon + propina_val
+
+        self.lbl_total_cliente.value = f"${tot_final_cliente:,}".replace(
+            ",", "."
+        )
+        self.lbl_total_garzon.value = f"${tot_final_garzon:,}".replace(
+            ",", "."
+        )
+        self.on_monto_recibido_changed()
+
+    def get_selected_metodo_pago(self):
+        if not self.dd_metodo.value:
+            return None
+        try:
+            m_id = int(self.dd_metodo.value)
+            for m in self.metodos_pago:
+                if m.id == m_id:
+                    return m
+        except ValueError:
+            pass
+        return None
+
+    def on_metodo_changed(self, e=None):
+        metodo = self.get_selected_metodo_pago()
+        if metodo and metodo.permite_vuelto:
+            self.container_vuelto.visible = True
+            self.on_monto_recibido_changed()
+        else:
+            self.container_vuelto.visible = False
+            self.tf_monto_recibido.value = ""
+            self.lbl_vuelto.value = "Vuelto: $0"
+        if hasattr(self, "app_page") and self.app_page:
+            self.app_page.update()
+
+    def get_cart_total(self):
+        tot_cliente = sum(
+            item["producto"].precio_cliente * item["cantidad"]
+            for item in self.carrito.values()
+        )
+        propina_val = 0
+        try:
+            propina_val = int(self.tf_propina.value or 0)
+        except ValueError:
+            pass
+        return tot_cliente + propina_val
+
+    def on_monto_recibido_changed(self, e=None):
+        total = self.get_cart_total()
+        recibido_val = 0
+        try:
+            recibido_val = int(self.tf_monto_recibido.value or 0)
+        except ValueError:
+            pass
+
+        vuelto = max(0, recibido_val - total) if recibido_val > 0 else 0
+        self.lbl_vuelto.value = f"Vuelto: ${vuelto:,}".replace(",", ".")
+
+    def set_preset_bill(self, bill_val):
+        total = self.get_cart_total()
+        if bill_val == "exacto":
+            self.tf_monto_recibido.value = str(total)
+        else:
+            self.tf_monto_recibido.value = str(bill_val)
+        self.on_monto_recibido_changed()
+        if hasattr(self, "app_page") and self.app_page:
+            self.app_page.update()
+
+    def calcular_propina_10(self, e=None):
+        self.auto_propina_10 = True
+        self.update_cart_ui()
+        if hasattr(self, "app_page") and self.app_page:
+            self.app_page.update()
+
+    def on_propina_changed(self, e):
+        self.auto_propina_10 = False
+        self.update_cart_ui()
+        self.app_page.update()
+
+    def procesar_venta(self, e):
+        if not self.cajero_actual:
+            self.show_snack("Debe ingresar un RUT de cajero para procesar ventas", is_error=True)
+            self.mostrar_modal_login_cajero()
+            return
+
+        if not self.garzon_actual:
+            self.show_snack("Debe seleccionar un garzón antes de registrar la venta", is_error=True)
+            self.abrir_modal_garzon()
+            return
+
+        if not self.carrito:
+            self.show_snack("El carrito está vacío. Agregue productos para realizar la venta.", is_error=True)
+            return
+
+        if not self.dd_metodo.value:
+            self.show_snack("Seleccione un método de pago", is_error=True)
+            return
+
+        propina_val = 0
+        try:
+            propina_val = int(self.tf_propina.value or 0)
+        except ValueError:
+            pass
+
+        metodo = self.get_selected_metodo_pago()
+        monto_recibido_val = 0
+        vuelto_val = 0
+
+        if metodo and metodo.permite_vuelto:
+            try:
+                monto_recibido_val = int(self.tf_monto_recibido.value or 0)
+            except ValueError:
+                pass
+
+            total_venta = self.get_cart_total()
+            if monto_recibido_val < total_venta:
+                self.show_snack(
+                    f"El monto recibido (${monto_recibido_val:,}) es menor al total de la venta (${total_venta:,})".replace(",", "."),
+                    is_error=True,
+                )
+                return
+            vuelto_val = monto_recibido_val - total_venta
+
+        lineas_create = [
+            LineaVentaCreateDTO(producto_id=pid, cantidad=item["cantidad"])
+            for pid, item in self.carrito.items()
+        ]
+
+        caja_num = self.caja_local.id if self.caja_local else 1
+
+        v_data = VentaCreateDTO(
+            numero_caja=caja_num,
+            cajero_id=self.cajero_actual.id,
+            garzon_id=self.garzon_actual.id,
+            metodo_pago_id=int(self.dd_metodo.value),
+            propina=propina_val,
+            monto_recibido=monto_recibido_val,
+            vuelto=vuelto_val,
+            lineas=lineas_create,
+        )
+
+        try:
+            venta_creada = venta_se.crear_venta(v_data)
+            
+            # Intentar imprimir el ticket desde la vista POS
+            try:
+                impresora_se.imprimir_ticket_venta(venta_creada)
+                self.show_snack(f"Venta N° {venta_creada.id} registrada e impresa exitosamente")
+            except Exception as print_ex:
+                self.show_snack(
+                    f"Venta N° {venta_creada.id} registrada en BD (Aviso Impresora: {str(print_ex)})",
+                    is_error=False,
+                )
+
+            self.carrito.clear()
+            self.garzon_actual = None
+            self.auto_propina_10 = False
+            self.tf_propina.value = "0"
+            self.tf_monto_recibido.value = ""
+            self.update_cart_ui()
+            self.update_garzon_button_label()
+            self.app_page.update()
+        except Exception as ex:
+            self.show_snack(f"Error al registrar venta: {str(ex)}", is_error=True)
+
+    def show_snack(self, message, is_error=False):
+        snack = ft.SnackBar(
+            content=ft.Text(message, color=ft.Colors.WHITE),
+            bgcolor=ft.Colors.RED_600 if is_error else ft.Colors.GREEN_600,
+        )
+        self.app_page.overlay.append(snack)
+        snack.open = True
+        self.app_page.update()
+
+    # --- Construcción de UI ---
+
+    def init_ui(self):
+        # Header Controls
+        self.badge_caja = ft.Text(
+            "Caja N° ...",
+            weight=ft.FontWeight.BOLD,
+            color=ft.Colors.ORANGE_300,
+            size=14,
+        )
+
+        self.btn_cajero_status = ft.ElevatedButton(
+            "Ingresar Cajero (RUT)",
+            icon=ft.Icons.ACCOUNT_CIRCLE,
+            style=ft.ButtonStyle(color=ft.Colors.WHITE, bgcolor=ft.Colors.BLUE_700),
+            on_click=self.mostrar_modal_login_cajero,
+        )
+
+        self.btn_garzon_select = ft.ElevatedButton(
+            "Seleccionar Garzón (F2 / Click)",
+            icon=ft.Icons.PERSON_SEARCH,
+            style=ft.ButtonStyle(color=ft.Colors.WHITE, bgcolor=ft.Colors.DEEP_ORANGE_600),
+            on_click=self.abrir_modal_garzon,
+        )
+
+        header_container = ft.Container(
+            padding=10,
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+            border_radius=8,
+            content=ft.Row(
+                controls=[
+                    ft.Icon(
+                        ft.Icons.POINT_OF_SALE,
+                        color=ft.Colors.DEEP_ORANGE_400,
+                        size=28,
+                    ),
+                    self.badge_caja,
+                    ft.Container(expand=True),
+                    self.btn_cajero_status,
+                    self.btn_garzon_select,
+                ],
+                spacing=12,
+            ),
+        )
+
+        # Categorías y Grilla de Productos
+        self.row_categories = ft.Row(wrap=True, spacing=8)
+        self.grid_products = ft.Row(wrap=True, spacing=12)
+
+        catalog_container = ft.Column(
+            expand=True,
+            controls=[
+                self.row_categories,
+                ft.Divider(height=10),
+                ft.Container(
+                    expand=True,
+                    content=ft.ListView(controls=[self.grid_products]),
+                ),
+            ],
+        )
+
+        # Panel del Carrito de Venta
+        self.table_cart = ft.DataTable(
+            columns=[
+                ft.DataColumn(ft.Text("Producto")),
+                ft.DataColumn(ft.Text("Cant.")),
+                ft.DataColumn(ft.Text("Subtotal")),
+            ],
+            expand=True,
+        )
+
+        self.tf_propina = ft.TextField(
+            label="Propina ($)",
+            value="0",
+            keyboard_type=ft.KeyboardType.NUMBER,
+            width=130,
+            on_change=self.on_propina_changed,
+        )
+
+        self.btn_propina_10 = ft.ElevatedButton(
+            "+ 10%",
+            icon=ft.Icons.PERCENT,
+            style=ft.ButtonStyle(color=ft.Colors.WHITE, bgcolor=ft.Colors.AMBER_800),
+            on_click=self.calcular_propina_10,
+        )
+
+        row_propina = ft.Row(
+            controls=[
+                self.tf_propina,
+                self.btn_propina_10,
+            ],
+            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+        )
+
+        self.dd_metodo = ft.Dropdown(
+            label="Método de Pago", expand=True, on_select=self.on_metodo_changed
+        )
+
+        self.tf_monto_recibido = ft.TextField(
+            label="Paga con ($)",
+            value="",
+            keyboard_type=ft.KeyboardType.NUMBER,
+            expand=True,
+            on_change=self.on_monto_recibido_changed,
+        )
+
+        self.lbl_vuelto = ft.Text(
+            "Vuelto: $0",
+            size=15,
+            weight=ft.FontWeight.BOLD,
+            color=ft.Colors.GREEN_400,
+        )
+
+        self.container_vuelto = ft.Column(
+            controls=[
+                ft.Row(
+                    controls=[
+                        self.tf_monto_recibido,
+                        ft.ElevatedButton(
+                            "Exacto",
+                            style=ft.ButtonStyle(color=ft.Colors.WHITE, bgcolor=ft.Colors.BLUE_700),
+                            on_click=lambda e: self.set_preset_bill("exacto"),
+                        ),
+                    ],
+                    spacing=8,
+                ),
+                ft.Row(
+                    controls=[
+                        ft.OutlinedButton(
+                            "$5.000",
+                            on_click=lambda e: self.set_preset_bill(5000),
+                        ),
+                        ft.OutlinedButton(
+                            "$10.000",
+                            on_click=lambda e: self.set_preset_bill(10000),
+                        ),
+                        ft.OutlinedButton(
+                            "$20.000",
+                            on_click=lambda e: self.set_preset_bill(20000),
+                        ),
+                    ],
+                    wrap=True,
+                    spacing=6,
+                ),
+                ft.Row(
+                    controls=[
+                        ft.Text("Vuelto a entregar:", size=13),
+                        self.lbl_vuelto,
+                    ],
+                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                ),
+            ],
+            spacing=8,
+            visible=False,
+        )
+
+        self.lbl_total_cliente = ft.Text(
+            "$0", size=20, weight=ft.FontWeight.BOLD, color=ft.Colors.GREEN_400
+        )
+        self.lbl_total_garzon = ft.Text(
+            "$0", size=16, weight=ft.FontWeight.BOLD, color=ft.Colors.AMBER_400
+        )
+
+        cart_panel = ft.Container(
+            width=380,
+            padding=12,
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
+            border_radius=8,
+            content=ft.Column(
+                expand=True,
+                controls=[
+                    ft.Text(
+                        "Detalle de la Venta",
+                        size=16,
+                        weight=ft.FontWeight.BOLD,
+                    ),
+                    ft.Container(
+                        expand=True,
+                        content=ft.ListView(controls=[self.table_cart], expand=True),
+                    ),
+                    row_propina,
+                    ft.Divider(),
+                    ft.Row(controls=[self.dd_metodo]),
+                    self.container_vuelto,
+                    ft.Divider(),
+                    ft.Row(
+                        controls=[
+                            ft.Text("Total Cliente:"),
+                            self.lbl_total_cliente,
+                        ],
+                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                    ),
+                    ft.ElevatedButton(
+                        "Procesar Venta",
+                        icon=ft.Icons.RECEIPT,
+                        style=ft.ButtonStyle(
+                            color=ft.Colors.WHITE, bgcolor=ft.Colors.GREEN_600
+                        ),
+                        height=48,
+                        on_click=self.procesar_venta,
+                    ),
+                ],
+                spacing=10,
+            ),
+        )
+
+        # Modal Autenticación / Selección Rápida de Cajero
+        self.tf_search_cajero = ft.TextField(
+            label="Buscar Cajero por Nombre, Apellido, RUT o ID...",
+            prefix_icon=ft.Icons.SEARCH,
+            autofocus=True,
+            on_change=self.filtrar_cajeros,
+            expand=True,
+        )
+
+        self.tf_login_rut = ft.TextField(
+            label="O ingresar RUT manualmente",
+            prefix_icon=ft.Icons.BADGE,
+            on_submit=self.login_cajero_por_rut,
+            width=260,
+        )
+
+        self.grid_cajeros = ft.Row(wrap=True, spacing=10)
+
+        self.dlg_cajero = ft.AlertDialog(
+            modal=True,
+            title=ft.Row(
+                controls=[
+                    ft.Icon(ft.Icons.ACCOUNT_CIRCLE, color=ft.Colors.BLUE_400),
+                    ft.Text(
+                        "Autenticación y Selección de Cajero",
+                        weight=ft.FontWeight.BOLD,
+                    ),
+                    ft.Container(expand=True),
+                    ft.IconButton(
+                        ft.Icons.CLOSE,
+                        on_click=lambda e: (setattr(self.dlg_cajero, "open", False), self.app_page.update()),
+                    ),
+                ]
+            ),
+            content=ft.Container(
+                width=980,
+                height=600,
+                padding=12,
+                content=ft.Column(
+                    controls=[
+                        ft.Row(
+                            controls=[
+                                self.tf_search_cajero,
+                                self.tf_login_rut,
+                                ft.ElevatedButton(
+                                    "Validar RUT",
+                                    icon=ft.Icons.CHECK,
+                                    style=ft.ButtonStyle(
+                                        color=ft.Colors.WHITE, bgcolor=ft.Colors.BLUE_600
+                                    ),
+                                    on_click=self.login_cajero_por_rut,
+                                ),
+                            ],
+                            spacing=10,
+                        ),
+                        ft.Divider(),
+                        ft.Container(
+                            expand=True,
+                            content=ft.ListView(controls=[self.grid_cajeros]),
+                        ),
+                    ],
+                    spacing=12,
+                ),
+            ),
+            actions=[
+                ft.TextButton(
+                    "Cerrar",
+                    on_click=lambda e: (setattr(self.dlg_cajero, "open", False), self.app_page.update()),
+                )
+            ],
+            actions_alignment=ft.MainAxisAlignment.END,
+        )
+
+        # Modal Búsqueda Rápida Garzón (>80 garzones)
+        self.tf_search_garzon = ft.TextField(
+            label="Buscar por Nombre, Apellido, RUT o ID...",
+            prefix_icon=ft.Icons.SEARCH,
+            autofocus=True,
+            on_change=self.filtrar_garzones,
+        )
+
+        self.grid_garzones = ft.Row(wrap=True, spacing=10)
+
+        self.dlg_garzon = ft.AlertDialog(
+            modal=True,
+            title=ft.Row(
+                controls=[
+                    ft.Icon(ft.Icons.PERSON_SEARCH, color=ft.Colors.DEEP_ORANGE_400),
+                    ft.Text(
+                        "Selección Rápida de Garzón (80+ Garzones)",
+                        weight=ft.FontWeight.BOLD,
+                    ),
+                    ft.Container(expand=True),
+                    ft.IconButton(
+                        ft.Icons.CLOSE,
+                        on_click=lambda e: (setattr(self.dlg_garzon, "open", False), self.app_page.update()),
+                    ),
+                ]
+            ),
+            content=ft.Container(
+                width=980,
+                height=600,
+                padding=12,
+                content=ft.Column(
+                    controls=[
+                        self.tf_search_garzon,
+                        ft.Divider(),
+                        ft.Container(
+                            expand=True,
+                            content=ft.ListView(controls=[self.grid_garzones]),
+                        ),
+                    ],
+                    spacing=12,
+                ),
+            ),
+            actions=[
+                ft.TextButton(
+                    "Cerrar",
+                    on_click=lambda e: (setattr(self.dlg_garzon, "open", False), self.app_page.update()),
+                )
+            ],
+        )
+
+        # Registrar el evento de la tecla F2 para abrir el modal de garzones
+        def on_page_keyboard(e: ft.KeyboardEvent):
+            if e.key == "F2":
+                self.abrir_modal_garzon()
+
+        if hasattr(self.app_page, "on_keyboard_event"):
+            self.app_page.on_keyboard_event = on_page_keyboard
+
+        # Registrar diálogos en el overlay de la página
+        if hasattr(self.app_page, "overlay"):
+            self.app_page.overlay.extend([self.dlg_cajero, self.dlg_garzon])
+
+        # Ensamblado principal de la vista
+        self.content = ft.Column(
+            expand=True,
+            controls=[
+                header_container,
+                ft.Row(
+                    expand=True,
+                    controls=[catalog_container, cart_panel],
+                    spacing=12,
+                ),
+            ],
+        )

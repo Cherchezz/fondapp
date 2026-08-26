@@ -53,9 +53,13 @@ def obtener_cajero_por_rut(rut: str, db: Session | None = None) -> CajeroDTO | N
         return _logic(db_session)
 
 
-def listar_cajeros(db: Session | None = None) -> list[CajeroDTO]:
+def listar_cajeros(solo_activos: bool = False, db: Session | None = None) -> list[CajeroDTO]:
     def _logic(s: Session) -> list[CajeroDTO]:
-        cajeros = s.scalars(select(Cajero).order_by(Cajero.id)).all()
+        stmt = select(Cajero)
+        if solo_activos:
+            stmt = stmt.where(Cajero.activo.is_(True))
+        stmt = stmt.order_by(Cajero.id)
+        cajeros = s.scalars(stmt).all()
         return [CajeroDTO.model_validate(c) for c in cajeros]
 
     if db is not None:
