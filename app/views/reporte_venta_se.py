@@ -4,7 +4,33 @@ import flet as ft
 import app.services.impresora_se as impresora_se
 import app.services.producto_se as producto_se
 import app.services.reporte_se as reporte_se
-from app.utils.date_utils import formatear_fecha_local
+import app.services.venta_se as venta_se
+from app.utils.date_utils import formatear_fecha_local, obtener_tzinfo
+
+
+def _parse_time_value(val, fallback_time: time) -> time:
+    if val is None:
+        return fallback_time
+    if isinstance(val, time):
+        return val
+    if isinstance(val, timedelta):
+        tot_sec = int(val.total_seconds())
+        h = (tot_sec // 3600) % 24
+        m = (tot_sec % 3600) // 60
+        s = tot_sec % 60
+        return time(h, m, s)
+    if isinstance(val, str):
+        try:
+            parts = val.strip().split(":")
+            h = int(parts[0])
+            m = int(parts[1])
+            s = int(parts[2]) if len(parts) > 2 else 0
+            return time(h, m, s)
+        except Exception:
+            return fallback_time
+    if hasattr(val, "hour") and hasattr(val, "minute"):
+        return time(val.hour, val.minute, getattr(val, "second", 0))
+    return fallback_time
 
 
 class ReporteVentaView(ft.Container):
@@ -14,18 +40,32 @@ class ReporteVentaView(ft.Container):
         super().__init__(expand=True)
         self.app_page = page
 
-        # Filtros
-        now = datetime.now()
-        self.dt_inicio = datetime.combine(now.date(), time.min)
-        self.dt_fin = datetime.combine(now.date(), time.max)
+        # Filtros con Zona Horaria Local explícita
+        tz = obtener_tzinfo()
+        now = datetime.now(tz)
+        self.dt_inicio = datetime.combine(now.date(), time(0, 0, 0), tzinfo=tz)
+        self.dt_fin = datetime.combine(now.date(), time(23, 59, 59), tzinfo=tz)
         self.reporte_cat_actual = None
         self.reporte_garzon_actual = None
 
         self.init_ui()
 
     def load_data(self):
+        self.cargar_cajas_dropdown()
         self.cargar_categorias_dropdown()
         self.generar_reportes()
+
+    def cargar_cajas_dropdown(self):
+        try:
+            cajas = venta_se.listar_cajas(solo_activas=False)
+            options = [ft.dropdown.Option(key="todas", text="Todas")]
+            for c in cajas:
+                options.append(ft.dropdown.Option(key=str(c.id), text=f"Caja {c.id}"))
+            self.dd_caja.options = options
+            if self.dd_caja.value not in [opt.key for opt in options]:
+                self.dd_caja.value = "todas"
+        except Exception:
+            pass
 
     def cargar_categorias_dropdown(self):
         try:
@@ -39,10 +79,21 @@ class ReporteVentaView(ft.Container):
             pass
 
     def generar_reportes(self, e=None):
-        caja_val = None if self.dd_caja.value == "todas" else int(self.dd_caja.value)
+        caja_val = None
+        if hasattr(self, "dd_caja") and self.dd_caja.value and self.dd_caja.value != "todas":
+            try:
+                caja_val = int(self.dd_caja.value)
+            except ValueError:
+                caja_val = None
+
+        cat_id_val = None
+        if hasattr(self, "dd_categoria") and self.dd_categoria.value and self.dd_categoria.value != "todas":
+            try:
+                cat_id_val = int(self.dd_categoria.value)
+            except ValueError:
+                cat_id_val = None
 
         # 1. Reporte por Categoría
-        cat_id_val = None if self.dd_categoria.value in [None, "todas"] else int(self.dd_categoria.value)
         self.reporte_cat_actual = reporte_se.obtener_reporte_ventas_categoria(
             fecha_inicio=self.dt_inicio,
             fecha_fin=self.dt_fin,
@@ -59,7 +110,8 @@ class ReporteVentaView(ft.Container):
         )
         self.render_tabla_garzon()
 
-        self.app_page.update()
+        if self.app_page:
+            self.app_page.update()
 
     def render_tabla_categoria(self):
         if not self.reporte_cat_actual:
@@ -145,7 +197,212 @@ class ReporteVentaView(ft.Container):
         snack.open = True
         self.app_page.update()
 
+    def abrir_picker_inicio(self, e=None):
+        if hasattr(self.app_page, "open"):
+            self.app_page.open(self.date_picker_inicio)
+        else:
+            self.date_picker_inicio.open = True
+            self.app_page.update()
+
+    def abrir_picker_fin(self, e=None):
+        if hasattr(self.app_page, "open"):
+            self.app_page.open(self.date_picker_fin)
+        else:
+            self.date_picker_fin.open = True
+            self.app_page.update()
+
+    def abrir_time_picker_inicio(self, e=None):
+        if hasattr(self.app_page, "open"):
+            self.app_page.open(self.time_picker_inicio)
+        else:
+            self.time_picker_inicio.open = True
+            self.app_page.update()
+
+    def abrir_time_picker_fin(self, e=None):
+        if hasattr(self.app_page, "open"):
+            self.app_page.open(self.time_picker_fin)
+        else:
+            self.time_picker_fin.open = True
+            self.app_page.update()
+
+    def on_fecha_inicio_changed(self, e):
+        val = e.control.value
+        if val:
+            if isinstance(val, str):
+                d = datetime.strptime(val[:10], "%Y-%m-%d").date()
+            elif isinstance(val, datetime):
+                d = val.date()
+            else:
+                d = val
+            tz = obtener_tzinfo()
+            self.dt_inicio = datetime.combine(d, self.dt_inicio.time(), tzinfo=tz)
+            self.dd_rango_fecha.value = "custom"
+            self.actualizar_visibilidad_custom(True)
+            self.actualizar_texto_botones_fecha()
+            self.generar_reportes()
+
+    def on_fecha_fin_changed(self, e):
+        val = e.control.value
+        if val:
+            if isinstance(val, str):
+                d = datetime.strptime(val[:10], "%Y-%m-%d").date()
+            elif isinstance(val, datetime):
+                d = val.date()
+            else:
+                d = val
+            tz = obtener_tzinfo()
+            self.dt_fin = datetime.combine(d, self.dt_fin.time(), tzinfo=tz)
+            self.dd_rango_fecha.value = "custom"
+            self.actualizar_visibilidad_custom(True)
+            self.actualizar_texto_botones_fecha()
+            self.generar_reportes()
+
+    def on_hora_inicio_changed(self, e):
+        tz = obtener_tzinfo()
+        t_val = _parse_time_value(e.control.value, self.dt_inicio.time())
+        self.dt_inicio = datetime.combine(self.dt_inicio.date(), t_val, tzinfo=tz)
+        self.dd_rango_fecha.value = "custom"
+        self.actualizar_visibilidad_custom(True)
+        self.actualizar_texto_botones_fecha()
+        self.generar_reportes()
+
+    def on_hora_fin_changed(self, e):
+        tz = obtener_tzinfo()
+        t_val = _parse_time_value(e.control.value, self.dt_fin.time())
+        self.dt_fin = datetime.combine(self.dt_fin.date(), t_val, tzinfo=tz)
+        self.dd_rango_fecha.value = "custom"
+        self.actualizar_visibilidad_custom(True)
+        self.actualizar_texto_botones_fecha()
+        self.generar_reportes()
+
+    def on_preset_fecha_changed(self, e):
+        preset = self.dd_rango_fecha.value
+        tz = obtener_tzinfo()
+        now = datetime.now(tz)
+        es_custom = (preset == "custom")
+
+        if preset == "hoy":
+            self.dt_inicio = datetime.combine(now.date(), time(0, 0, 0), tzinfo=tz)
+            self.dt_fin = datetime.combine(now.date(), time(23, 59, 59), tzinfo=tz)
+        elif preset == "ayer":
+            ayer = now.date() - timedelta(days=1)
+            self.dt_inicio = datetime.combine(ayer, time(0, 0, 0), tzinfo=tz)
+            self.dt_fin = datetime.combine(ayer, time(23, 59, 59), tzinfo=tz)
+        elif preset == "7_dias":
+            hace_7 = now.date() - timedelta(days=6)
+            self.dt_inicio = datetime.combine(hace_7, time(0, 0, 0), tzinfo=tz)
+            self.dt_fin = datetime.combine(now.date(), time(23, 59, 59), tzinfo=tz)
+        elif preset == "este_mes":
+            inicio_mes = now.date().replace(day=1)
+            self.dt_inicio = datetime.combine(inicio_mes, time(0, 0, 0), tzinfo=tz)
+            self.dt_fin = datetime.combine(now.date(), time(23, 59, 59), tzinfo=tz)
+
+        self.actualizar_visibilidad_custom(es_custom)
+        self.actualizar_texto_botones_fecha()
+        self.generar_reportes()
+
+    def actualizar_visibilidad_custom(self, visible: bool):
+        if hasattr(self, "btn_fecha_inicio"):
+            self.btn_fecha_inicio.visible = visible
+            self.btn_hora_inicio.visible = visible
+            self.btn_fecha_fin.visible = visible
+            self.btn_hora_fin.visible = visible
+            try:
+                self.btn_fecha_inicio.update()
+                self.btn_hora_inicio.update()
+                self.btn_fecha_fin.update()
+                self.btn_hora_fin.update()
+            except Exception:
+                pass
+
+    def actualizar_texto_botones_fecha(self):
+        if hasattr(self, "btn_fecha_inicio") and hasattr(self, "btn_fecha_fin"):
+            self.btn_fecha_inicio.text = f"Desde: {self.dt_inicio.strftime('%Y-%m-%d')}"
+            self.btn_fecha_fin.text = f"Hasta: {self.dt_fin.strftime('%Y-%m-%d')}"
+            try:
+                self.btn_fecha_inicio.update()
+                self.btn_fecha_fin.update()
+            except Exception:
+                pass
+
+        if hasattr(self, "btn_hora_inicio") and hasattr(self, "btn_hora_fin"):
+            self.btn_hora_inicio.text = f"Hora: {self.dt_inicio.strftime('%H:%M')}"
+            self.btn_hora_fin.text = f"Hora: {self.dt_fin.strftime('%H:%M')}"
+            try:
+                self.btn_hora_inicio.update()
+                self.btn_hora_fin.update()
+            except Exception:
+                pass
+
+        if self.app_page:
+            try:
+                self.app_page.update()
+            except Exception:
+                pass
+
     def init_ui(self):
+        # Selectores y Pickers de Fecha y Hora
+        self.date_picker_inicio = ft.DatePicker(
+            on_change=self.on_fecha_inicio_changed,
+            value=self.dt_inicio,
+        )
+        self.date_picker_fin = ft.DatePicker(
+            on_change=self.on_fecha_fin_changed,
+            value=self.dt_fin,
+        )
+        self.time_picker_inicio = ft.TimePicker(
+            on_change=self.on_hora_inicio_changed,
+            value=self.dt_inicio.time(),
+        )
+        self.time_picker_fin = ft.TimePicker(
+            on_change=self.on_hora_fin_changed,
+            value=self.dt_fin.time(),
+        )
+        self.app_page.overlay.extend([
+            self.date_picker_inicio,
+            self.date_picker_fin,
+            self.time_picker_inicio,
+            self.time_picker_fin,
+        ])
+
+        self.dd_rango_fecha = ft.Dropdown(
+            label="Rango Fecha",
+            value="custom",
+            width=160,
+            options=[
+                ft.dropdown.Option("custom", "Personalizado"),
+                ft.dropdown.Option("hoy", "Hoy"),
+                ft.dropdown.Option("ayer", "Ayer"),
+                ft.dropdown.Option("7_dias", "Últimos 7 días"),
+                ft.dropdown.Option("este_mes", "Este mes"),
+            ],
+            on_select=self.on_preset_fecha_changed,
+        )
+
+        self.btn_fecha_inicio = ft.OutlinedButton(
+            f"Desde: {self.dt_inicio.strftime('%Y-%m-%d')}",
+            icon=ft.Icons.CALENDAR_MONTH,
+            on_click=self.abrir_picker_inicio,
+        )
+
+        self.btn_hora_inicio = ft.OutlinedButton(
+            f"Hora: {self.dt_inicio.strftime('%H:%M')}",
+            icon=ft.Icons.ACCESS_TIME,
+            on_click=self.abrir_time_picker_inicio,
+        )
+
+        self.btn_fecha_fin = ft.OutlinedButton(
+            f"Hasta: {self.dt_fin.strftime('%Y-%m-%d')}",
+            icon=ft.Icons.CALENDAR_MONTH,
+            on_click=self.abrir_picker_fin,
+        )
+
+        self.btn_hora_fin = ft.OutlinedButton(
+            f"Hora: {self.dt_fin.strftime('%H:%M')}",
+            icon=ft.Icons.ACCESS_TIME,
+            on_click=self.abrir_time_picker_fin,
+        )
+
         # Filtros de Caja y Categoría
         self.dd_caja = ft.Dropdown(
             label="Caja",
@@ -153,9 +410,6 @@ class ReporteVentaView(ft.Container):
             width=140,
             options=[
                 ft.dropdown.Option("todas", "Todas"),
-                ft.dropdown.Option("1", "Caja 1"),
-                ft.dropdown.Option("2", "Caja 2"),
-                ft.dropdown.Option("3", "Caja 3"),
             ],
             on_select=self.generar_reportes,
         )
@@ -182,11 +436,17 @@ class ReporteVentaView(ft.Container):
                     controls=[
                         ft.Icon(ft.Icons.FILTER_ALT, color=ft.Colors.ORANGE_400),
                         ft.Text("Filtros:", weight=ft.FontWeight.BOLD),
+                        self.dd_rango_fecha,
+                        self.btn_fecha_inicio,
+                        self.btn_hora_inicio,
+                        self.btn_fecha_fin,
+                        self.btn_hora_fin,
                         self.dd_caja,
                         self.dd_categoria,
                         btn_consultar,
                     ],
                     spacing=12,
+                    wrap=True,
                 ),
             )
         )

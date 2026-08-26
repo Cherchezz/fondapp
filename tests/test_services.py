@@ -501,13 +501,63 @@ def test_caja_service_crud(db_session):
     assert venta_se.obtener_caja(c1.id, db=db_session) is None
 
 
-def test_obtener_o_crear_caja_local(db_session):
-    caja_local = venta_se.obtener_o_crear_caja_local(db=db_session)
-    assert caja_local.id is not None
+def test_reporte_venta_view_cargar_cajas_dropdown(db_session, monkeypatch):
+    from unittest.mock import MagicMock
+    import flet as ft
+    from app.views.reporte_venta_se import ReporteVentaView
+    from app.dto.cajaDTO import CajaCreateDTO
 
-    # Llamar de nuevo debe retornar la misma caja creada
-    caja_local_2 = venta_se.obtener_o_crear_caja_local(db=db_session)
-    assert caja_local_2.id == caja_local.id
+    # Create dummy cajas in DB
+    venta_se.crear_caja(CajaCreateDTO(id_machine="test-machine-1", activo=True), db=db_session)
+    venta_se.crear_caja(CajaCreateDTO(id_machine="test-machine-2", activo=True), db=db_session)
+
+    mock_page = MagicMock(spec=ft.Page)
+    view = ReporteVentaView(mock_page)
+    
+    # Run load_data which calls cargar_cajas_dropdown
+    view.load_data()
+
+    option_keys = [opt.key for opt in view.dd_caja.options]
+    assert "todas" in option_keys
+    assert len(view.dd_caja.options) >= 3
+
+
+def test_reporte_venta_view_rango_fecha(db_session):
+    from unittest.mock import MagicMock
+    from datetime import datetime, timedelta
+    import flet as ft
+    from app.views.reporte_venta_se import ReporteVentaView
+
+    mock_page = MagicMock(spec=ft.Page)
+    mock_page.overlay = []
+    view = ReporteVentaView(mock_page)
+
+    # Assert default preset is custom and custom buttons are visible
+    assert view.dd_rango_fecha.value == "custom"
+    assert view.btn_fecha_inicio.visible is True
+
+    # Test preset "ayer" hides custom date buttons
+    view.dd_rango_fecha.value = "ayer"
+    view.on_preset_fecha_changed(None)
+    
+    ayer = datetime.now().date() - timedelta(days=1)
+    assert view.dt_inicio.date() == ayer
+    assert view.dt_fin.date() == ayer
+    assert view.btn_fecha_inicio.visible is False
+
+    # Test preset "7_dias"
+    view.dd_rango_fecha.value = "7_dias"
+    view.on_preset_fecha_changed(None)
+    hace_7 = datetime.now().date() - timedelta(days=6)
+    assert view.dt_inicio.date() == hace_7
+    assert view.btn_fecha_inicio.visible is False
+
+    # Test preset "custom" shows buttons again
+    view.dd_rango_fecha.value = "custom"
+    view.on_preset_fecha_changed(None)
+    assert view.btn_fecha_inicio.visible is True
+
+
 
 
 

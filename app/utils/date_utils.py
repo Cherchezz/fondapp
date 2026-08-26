@@ -10,7 +10,13 @@ def obtener_tzinfo() -> timezone | ZoneInfo:
     Soporta zonas IANA como 'America/Santiago' (cambio automático UTC-4 / UTC-3)
     y formatos de offset fijo como 'UTC-4', 'UTC-3', '-04:00'.
     """
-    tz_setting = os.getenv("TIME_ZONE", getattr(settings, "TIME_ZONE", "America/Santiago")).strip()
+    tz_setting = (
+        os.getenv("TIME_ZONE")
+        or os.getenv("TIMEZONE")
+        or getattr(settings, "TIME_ZONE", None)
+        or getattr(settings, "TIMEZONE", None)
+        or "America/Santiago"
+    ).strip()
 
     # Intentar parsear como zona IANA (ej. "America/Santiago")
     try:
