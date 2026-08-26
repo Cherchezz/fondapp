@@ -1,8 +1,10 @@
-from typing import List
+from typing import List, TYPE_CHECKING
 from sqlalchemy import ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.database import Base
-from app.models.venta import LineaVenta
+
+if TYPE_CHECKING:
+    from app.models.venta import LineaVenta
 
 
 class Categoria(Base):

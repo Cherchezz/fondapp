@@ -1,14 +1,20 @@
-from typing import List
+from typing import List, TYPE_CHECKING
 from sqlalchemy import DateTime, ForeignKey, Integer, func, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.database import Base
 from datetime import datetime
+if TYPE_CHECKING:
+    from app.models.caja import Caja
+    from app.models.cajero import Cajero
+    from app.models.garzon import Garzon
+    from app.models.producto import Producto
 
 
 class Venta(Base):
     __tablename__ = "ventas"
     id: Mapped[int] = mapped_column(primary_key=True)
     numero_caja: Mapped[int] = mapped_column(Integer)
+    caja_id: Mapped[int | None] = mapped_column(ForeignKey("cajas.id"), index=True, nullable=True)
     cajero_id: Mapped[int] = mapped_column(ForeignKey("cajeros.id"), index=True)
     garzon_id: Mapped[int] = mapped_column(ForeignKey("garzones.id"), index=True)
     comision_pagada: Mapped[bool] = mapped_column(default=False)
@@ -21,6 +27,7 @@ class Venta(Base):
     lineas_venta: Mapped[List["LineaVenta"]] = relationship(
         back_populates="venta", cascade="all, delete-orphan"
     )
+    caja: Mapped["Caja | None"] = relationship(back_populates="ventas")
     cajero: Mapped["Cajero"] = relationship(back_populates="ventas")
     garzon: Mapped["Garzon"] = relationship(back_populates="ventas")
     metodo_pago: Mapped["MetodoPago"] = relationship(back_populates="ventas")

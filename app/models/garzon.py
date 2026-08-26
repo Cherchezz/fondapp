@@ -1,8 +1,10 @@
-from typing import List
+from typing import List, TYPE_CHECKING
 from sqlalchemy import String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.database import Base
 
+if TYPE_CHECKING:
+    from app.models.venta import Venta
 
 class Garzon(Base):
     __tablename__ = "garzones"

@@ -1,5 +1,6 @@
 from escpos.printer import Usb
 from app.dto.ventaDTO import VentaDTO
+from app.dto.reporteDTO import ReporteVentaCategoriaDTO, ReporteVentaGarzonDTO
 from app.utils.date_utils import formatear_fecha_local
 from settings import PRINTER, NAME
 
@@ -171,14 +172,125 @@ def imprimir_ticket_venta(venta: VentaDTO, cortar: bool = True) -> bool:
         printer.text(formatear_ticket_venta(venta) + "\n")
         if cortar:
             printer.cut()
-        #printer.text(formatear_ticket_garzon(venta) + "\n")
+        printer.text(formatear_ticket_garzon(venta) + "\n")
         if cortar:
             printer.cut()
-        #imprimir_comanda(venta, cortar=cortar, printer=printer)
+        imprimir_comanda(venta, cortar=cortar, printer=printer)
 
         return True
     finally:
         printer.close()
+
+
+def formatear_reporte_ventas_categoria(reporte: ReporteVentaCategoriaDTO) -> str:
+    """Formatea los datos del reporte de ventas por categoría/producto en un ticket de 48 columnas."""
+    fecha_ini_str = formatear_fecha_local(reporte.fecha_inicio)
+    fecha_fin_str = formatear_fecha_local(reporte.fecha_fin)
+    caja_str = f"Caja: {reporte.numero_caja}" if reporte.numero_caja is not None else "Caja: Todas"
+
+    lineas = [
+        "=" * ANCHO_TICKET,
+        "REPORTE VENTAS POR CATEGORIA".center(ANCHO_TICKET),
+        "=" * ANCHO_TICKET,
+        f"{caja_str}".ljust(ANCHO_TICKET),
+        f"Desde: {fecha_ini_str}".ljust(ANCHO_TICKET),
+        f"Hasta: {fecha_fin_str}".ljust(ANCHO_TICKET),
+    ]
+
+    if reporte.categoria_nombre:
+        lineas.append(f"Categoria: {reporte.categoria_nombre}".ljust(ANCHO_TICKET))
+
+    lineas.extend([
+        "-" * ANCHO_TICKET,
+        "CANT PRODUCTO".ljust(35) + "SUBTOTAL".rjust(13),
+        "-" * ANCHO_TICKET,
+    ])
+
+    for item in reporte.items:
+        cant_prod = f"{item.cantidad}x  {item.producto_nombre}"[:34].ljust(35)
+        subtotal = f"${item.subtotal:,}".replace(",", ".").rjust(13)
+        lineas.append(f"{cant_prod}{subtotal}")
+
+    lineas.append("-" * ANCHO_TICKET)
+    total_val = f"${reporte.total_general:,}".replace(",", ".")
+    lineas.append("TOTAL:".ljust(35) + total_val.rjust(13))
+    lineas.append("=" * ANCHO_TICKET)
+
+    return "\n".join(lineas)
+
+
+def imprimir_reporte_ventas_categoria(
+    reporte: ReporteVentaCategoriaDTO, cortar: bool = True, printer: Usb | None = None
+) -> bool:
+    """Envía el reporte de ventas por categoría a la impresora térmica."""
+    owned_printer = False
+    if printer is None:
+        printer = obtener_impresora()
+        owned_printer = True
+
+    try:
+        texto = formatear_reporte_ventas_categoria(reporte)
+        printer.text(texto + "\n")
+        if cortar:
+            printer.cut()
+        return True
+    finally:
+        if owned_printer and printer:
+            printer.close()
+
+
+def formatear_reporte_ventas_garzon(reporte: ReporteVentaGarzonDTO) -> str:
+    """Formatea los datos del reporte de ventas por garzón en un ticket de 48 columnas."""
+    fecha_ini_str = formatear_fecha_local(reporte.fecha_inicio)
+    fecha_fin_str = formatear_fecha_local(reporte.fecha_fin)
+    caja_str = f"Caja: {reporte.numero_caja}" if reporte.numero_caja is not None else "Caja: Todas"
+
+    lineas = [
+        "=" * ANCHO_TICKET,
+        "REPORTE VENTAS GARZON".center(ANCHO_TICKET),
+        "=" * ANCHO_TICKET,
+        f"{caja_str}".ljust(ANCHO_TICKET),
+        f"Desde: {fecha_ini_str}".ljust(ANCHO_TICKET),
+        f"Hasta: {fecha_fin_str}".ljust(ANCHO_TICKET),
+        "-" * ANCHO_TICKET,
+        "GARZON".ljust(25) + "CANT PROD".rjust(10) + "TOTAL".rjust(13),
+        "-" * ANCHO_TICKET,
+    ]
+
+    for item in reporte.items:
+        garzon_str = item.garzon_nombre[:24].ljust(25)
+        cant_str = str(item.cantidad_productos).rjust(10)
+        total_str = f"${item.total_precio_cliente:,}".replace(",", ".").rjust(13)
+        lineas.append(f"{garzon_str}{cant_str}{total_str}")
+
+    lineas.append("-" * ANCHO_TICKET)
+    lineas.append("TOTAL PRODUCTOS:".ljust(35) + str(reporte.total_productos).rjust(13))
+    total_val = f"${reporte.total_general:,}".replace(",", ".")
+    lineas.append("TOTAL CLIENTE:".ljust(35) + total_val.rjust(13))
+    lineas.append("=" * ANCHO_TICKET)
+
+    return "\n".join(lineas)
+
+
+def imprimir_reporte_ventas_garzon(
+    reporte: ReporteVentaGarzonDTO, cortar: bool = True, printer: Usb | None = None
+) -> bool:
+    """Envía el reporte de ventas por garzón a la impresora térmica."""
+    owned_printer = False
+    if printer is None:
+        printer = obtener_impresora()
+        owned_printer = True
+
+    try:
+        texto = formatear_reporte_ventas_garzon(reporte)
+        printer.text(texto + "\n")
+        if cortar:
+            printer.cut()
+        return True
+    finally:
+        if owned_printer and printer:
+            printer.close()
+
 
 
 
