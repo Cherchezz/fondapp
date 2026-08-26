@@ -2,6 +2,7 @@ import flet as ft
 from app.dto.ventaDTO import VentaDTO
 import app.services.impresora_se as impresora_se
 import app.services.venta_se as venta_se
+from app.utils.date_utils import formatear_fecha_local
 
 
 class HistorialVentaView(ft.Container):
@@ -39,11 +40,7 @@ class HistorialVentaView(ft.Container):
                 if v.garzon
                 else f"ID #{v.garzon_id}"
             )
-            fecha_str = (
-                v.created_at.strftime("%d/%m/%Y %H:%M")
-                if hasattr(v.created_at, "strftime")
-                else str(v.created_at)[:16]
-            )
+            fecha_str = formatear_fecha_local(v.created_at, "%d/%m/%Y %H:%M")
 
             cards.append(
                 ft.Card(
@@ -160,11 +157,7 @@ class HistorialVentaView(ft.Container):
                 if v.garzon
                 else f"ID #{v.garzon_id}"
             )
-            fecha_str = (
-                v.created_at.strftime("%d/%m/%Y %H:%M")
-                if hasattr(v.created_at, "strftime")
-                else str(v.created_at)[:16]
-            )
+            fecha_str = formatear_fecha_local(v.created_at, "%d/%m/%Y %H:%M")
 
             btn_detalle = ft.IconButton(
                 ft.Icons.RECEIPT_LONG,
