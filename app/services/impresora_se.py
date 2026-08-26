@@ -50,7 +50,7 @@ def formatear_ticket_venta(venta: VentaDTO) -> str:
         subtotal_val = f"${venta.total_cliente - venta.propina:,}".replace(",", ".")
         propina_val = f"${venta.propina:,}".replace(",", ".")
         lineas.append("Subtotal:".ljust(37) + subtotal_val.rjust(11))
-        lineas.append("Propina (10%):".ljust(37) + propina_val.rjust(11))
+        lineas.append("Propina:".ljust(37) + propina_val.rjust(11))
         lineas.append("-" * ANCHO_TICKET)
 
     total_val = f"${venta.total_cliente:,}".replace(",", ".")

@@ -1,38 +1,58 @@
 import flet as ft
 import app.services.garzon_se as garzon_se
 import app.services.venta_se as venta_se
-from app.utils.date_utils import formatear_fecha_local
+
+
+def calcular_comision_venta(v) -> int:
+    """Calcula la comisión exacta de una venta:
+    (precio_cliente - precio_garzon) * cantidad + propina
+    """
+    comision_items = sum(
+        (linea.precio_cliente - linea.precio_garzon) * linea.cantidad
+        for linea in getattr(v, "lineas_venta", [])
+    )
+    return comision_items + getattr(v, "propina", 0)
 
 
 class ReportesView(ft.Container):
+    """Vista dedicada a la Liquidación de Comisiones de Garzones."""
+
     def __init__(self, page: ft.Page):
         super().__init__(expand=True)
         self.app_page = page
         self.init_ui()
 
-
     def load_data(self):
         self.refresh_comisiones()
-        self.refresh_ventas()
 
     def refresh_comisiones(self):
         garzones = garzon_se.listar_garzones(solo_activos=False)
+        ventas_todas = venta_se.listar_ventas()
         rows = []
         tot_ventas = 0
         tot_pendientes = 0
         tot_pagadas = 0
 
         for g in garzones:
-            resumen = venta_se.obtener_resumen_garzon(g.id)
-            tot_ventas += resumen.total_ventas_cliente
-            tot_pendientes += resumen.comisiones_pendientes
-            tot_pagadas += resumen.comisiones_pagadas
+            ventas_garzon = [v for v in ventas_todas if (v.garzon and v.garzon.id == g.id) and not v.anulada]
+            ventas_count = len(ventas_garzon)
+            total_ventas_cliente = sum(v.total_cliente for v in ventas_garzon)
+
+            # Regla de negocio calculada explícitamente en la vista por ítem:
+            # (precio_cliente - precio_garzon) * cantidad + propina
+            comisiones_totales = sum(calcular_comision_venta(v) for v in ventas_garzon)
+            comisiones_pendientes = sum(calcular_comision_venta(v) for v in ventas_garzon if not v.comision_pagada)
+            comisiones_pagadas = sum(calcular_comision_venta(v) for v in ventas_garzon if v.comision_pagada)
+
+            tot_ventas += total_ventas_cliente
+            tot_pendientes += comisiones_pendientes
+            tot_pagadas += comisiones_pagadas
 
             btn_pagar = ft.ElevatedButton(
                 "Pagar Comisión",
                 icon=ft.Icons.PAYMENT,
                 style=ft.ButtonStyle(color=ft.Colors.WHITE, bgcolor=ft.Colors.GREEN_600),
-                disabled=resumen.comisiones_pendientes == 0,
+                disabled=comisiones_pendientes == 0,
                 on_click=lambda e, gid=g.id: self.pay_commission(gid),
             )
 
@@ -40,17 +60,17 @@ class ReportesView(ft.Container):
                 ft.DataRow(
                     cells=[
                         ft.DataCell(ft.Text(f"{g.nombre} {g.apellido}", weight=ft.FontWeight.W_500)),
-                        ft.DataCell(ft.Text(str(resumen.ventas_count))),
-                        ft.DataCell(ft.Text(f"${resumen.total_ventas_cliente:,}".replace(",", "."))),
-                        ft.DataCell(ft.Text(f"${resumen.comisiones_totales:,}".replace(",", "."), weight=ft.FontWeight.BOLD)),
+                        ft.DataCell(ft.Text(str(ventas_count))),
+                        ft.DataCell(ft.Text(f"${total_ventas_cliente:,}".replace(",", "."))),
+                        ft.DataCell(ft.Text(f"${comisiones_totales:,}".replace(",", "."), weight=ft.FontWeight.BOLD)),
                         ft.DataCell(
                             ft.Text(
-                                f"${resumen.comisiones_pendientes:,}".replace(",", "."),
-                                color=ft.Colors.RED_400 if resumen.comisiones_pendientes > 0 else ft.Colors.GREY_400,
+                                f"${comisiones_pendientes:,}".replace(",", "."),
+                                color=ft.Colors.RED_400 if comisiones_pendientes > 0 else ft.Colors.GREY_400,
                                 weight=ft.FontWeight.BOLD,
                             )
                         ),
-                        ft.DataCell(ft.Text(f"${resumen.comisiones_pagadas:,}".replace(",", "."), color=ft.Colors.GREEN_400)),
+                        ft.DataCell(ft.Text(f"${comisiones_pagadas:,}".replace(",", "."), color=ft.Colors.GREEN_400)),
                         ft.DataCell(btn_pagar),
                     ]
                 )
@@ -69,52 +89,6 @@ class ReportesView(ft.Container):
             self.refresh_comisiones()
         except Exception as ex:
             self.show_snack(f"Error al pagar comisión: {str(ex)}", is_error=True)
-
-    def refresh_ventas(self):
-        ventas = venta_se.listar_ventas()
-        rows = []
-        for v in ventas:
-            fecha_str = formatear_fecha_local(v.created_at, "%Y-%m-%d %H:%M") or "-"
-            estado_chip = ft.Chip(
-                label=ft.Text("ANULADA" if v.anulada else "COMPLETADA"),
-                color=ft.Colors.RED_400 if v.anulada else ft.Colors.GREEN_400,
-            )
-
-            btn_anular = ft.IconButton(
-                ft.Icons.CANCEL,
-                icon_color=ft.Colors.RED_400,
-                disabled=v.anulada,
-                on_click=lambda e, vid=v.id: self.anular_venta(vid),
-            )
-
-            rows.append(
-                ft.DataRow(
-                    cells=[
-                        ft.DataCell(ft.Text(str(v.id), weight=ft.FontWeight.BOLD)),
-                        ft.DataCell(ft.Text(fecha_str, size=12)),
-                        ft.DataCell(ft.Text(f"Caja {v.numero_caja}")),
-                        ft.DataCell(ft.Text(f"{v.cajero.nombre} {v.cajero.apellido}")),
-                        ft.DataCell(ft.Text(f"{v.garzon.nombre} {v.garzon.apellido}")),
-                        ft.DataCell(ft.Text(f"${v.total_cliente:,}".replace(",", "."), color=ft.Colors.GREEN_400, weight=ft.FontWeight.BOLD)),
-                        ft.DataCell(ft.Text(f"${v.propina:,}".replace(",", "."))),
-                        ft.DataCell(ft.Text(f"${v.total_garzon:,}".replace(",", "."))),
-                        ft.DataCell(estado_chip),
-                        ft.DataCell(btn_anular),
-                    ]
-                )
-            )
-
-        self.table_ventas.rows = rows
-        self.app_page.update()
-
-    def anular_venta(self, venta_id):
-        try:
-            venta_se.anular_venta(venta_id)
-            self.show_snack(f"La venta #{venta_id} ha sido anulada")
-            self.refresh_ventas()
-            self.refresh_comisiones()
-        except Exception as ex:
-            self.show_snack(f"Error al anular venta: {str(ex)}", is_error=True)
 
     def show_snack(self, message, is_error=False):
         snack = ft.SnackBar(
@@ -188,7 +162,9 @@ class ReportesView(ft.Container):
 
         tab_comisiones_content = ft.Container(
             padding=16,
+            expand=True,
             content=ft.Column(
+                expand=True,
                 controls=[
                     summary_row,
                     ft.Divider(height=20),
@@ -196,49 +172,6 @@ class ReportesView(ft.Container):
                     ft.Container(expand=True, content=ft.ListView(controls=[self.table_comisiones])),
                 ]
             ),
-        )
-
-        self.table_ventas = ft.DataTable(
-            columns=[
-                ft.DataColumn(ft.Text("ID")),
-                ft.DataColumn(ft.Text("Fecha/Hora")),
-                ft.DataColumn(ft.Text("Caja")),
-                ft.DataColumn(ft.Text("Cajero")),
-                ft.DataColumn(ft.Text("Garzón")),
-                ft.DataColumn(ft.Text("Total Cliente")),
-                ft.DataColumn(ft.Text("Propina")),
-                ft.DataColumn(ft.Text("Comisión Garzón")),
-                ft.DataColumn(ft.Text("Estado")),
-                ft.DataColumn(ft.Text("Anular")),
-            ],
-            expand=True,
-        )
-
-        tab_ventas_content = ft.Container(
-            padding=16,
-            content=ft.Column(
-                controls=[
-                    ft.Text("Historial General de Ventas", size=16, weight=ft.FontWeight.BOLD),
-                    ft.Container(expand=True, content=ft.ListView(controls=[self.table_ventas])),
-                ]
-            ),
-        )
-
-        self.tab_comisiones_content = tab_comisiones_content
-        self.tab_ventas_content = tab_ventas_content
-
-        self.subview_container = ft.Container(
-            expand=True,
-            content=self.tab_comisiones_content,
-        )
-
-        self.segmented_button = ft.SegmentedButton(
-            selected=["comisiones"],
-            segments=[
-                ft.Segment(value="comisiones", label=ft.Text("Comisiones Garzones"), icon=ft.Icon(ft.Icons.MONETIZATION_ON)),
-                ft.Segment(value="ventas", label=ft.Text("Historial de Ventas"), icon=ft.Icon(ft.Icons.RECEIPT_LONG)),
-            ],
-            on_change=self.on_subtab_changed,
         )
 
         self.content = ft.Column(
@@ -250,25 +183,11 @@ class ReportesView(ft.Container):
                     border_radius=8,
                     content=ft.Row(
                         controls=[
-                            ft.Icon(ft.Icons.ASSESSMENT, color=ft.Colors.DEEP_ORANGE_400, size=28),
-                            ft.Text("Reportes y Liquidación de Comisiones", size=20, weight=ft.FontWeight.BOLD),
-                            ft.Container(expand=True),
-                            self.segmented_button,
+                            ft.Icon(ft.Icons.MONETIZATION_ON, color=ft.Colors.GREEN_400, size=28),
+                            ft.Text("Liquidación de Comisiones de Garzones", size=20, weight=ft.FontWeight.BOLD),
                         ]
                     ),
                 ),
-                self.subview_container,
+                tab_comisiones_content,
             ],
         )
-
-    def on_subtab_changed(self, e):
-        sel = e.control.selected
-        val = sel[0] if isinstance(sel, list) else list(sel)[0]
-        if val == "comisiones":
-            self.subview_container.content = self.tab_comisiones_content
-        else:
-            self.subview_container.content = self.tab_ventas_content
-        self.app_page.update()
-
-
-
