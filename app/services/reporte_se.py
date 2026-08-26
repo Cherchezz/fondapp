@@ -12,6 +12,7 @@ from app.models.database import session as default_sessionmaker
 from app.models.garzon import Garzon
 from app.models.producto import Categoria, Producto
 from app.models.venta import LineaVenta, Venta
+from app.utils.date_utils import convertir_a_utc
 
 
 def obtener_reporte_ventas_categoria(
@@ -27,6 +28,9 @@ def obtener_reporte_ventas_categoria(
     """
 
     def _logic(s: Session) -> ReporteVentaCategoriaDTO:
+        f_ini_utc = convertir_a_utc(fecha_inicio)
+        f_fin_utc = convertir_a_utc(fecha_fin)
+
         stmt = (
             select(
                 Producto.id.label("producto_id"),
@@ -41,8 +45,8 @@ def obtener_reporte_ventas_categoria(
             .join(Categoria, Producto.categoria_id == Categoria.id)
             .where(
                 Venta.anulada.is_(False),
-                Venta.created_at >= fecha_inicio,
-                Venta.created_at <= fecha_fin,
+                Venta.created_at >= f_ini_utc,
+                Venta.created_at <= f_fin_utc,
             )
         )
 
@@ -109,6 +113,9 @@ def obtener_reporte_ventas_garzon(
     """
 
     def _logic(s: Session) -> ReporteVentaGarzonDTO:
+        f_ini_utc = convertir_a_utc(fecha_inicio)
+        f_fin_utc = convertir_a_utc(fecha_fin)
+
         stmt = (
             select(
                 Garzon.id.label("garzon_id"),
@@ -122,8 +129,8 @@ def obtener_reporte_ventas_garzon(
             .join(Garzon, Venta.garzon_id == Garzon.id)
             .where(
                 Venta.anulada.is_(False),
-                Venta.created_at >= fecha_inicio,
-                Venta.created_at <= fecha_fin,
+                Venta.created_at >= f_ini_utc,
+                Venta.created_at <= f_fin_utc,
             )
         )
 

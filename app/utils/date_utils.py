@@ -57,3 +57,15 @@ def formatear_fecha_local(dt: datetime | None, formato: str = "%d/%m/%Y %H:%M") 
             return dt_local.strftime(formato)
 
     return str(dt or "")
+
+
+def convertir_a_utc(dt: datetime | None) -> datetime | None:
+    """Convierte un objeto datetime (naive en hora local o timezone-aware) a UTC."""
+    if dt is None:
+        return None
+
+    if dt.tzinfo is None:
+        tz = obtener_tzinfo()
+        dt = dt.replace(tzinfo=tz)
+
+    return dt.astimezone(timezone.utc)

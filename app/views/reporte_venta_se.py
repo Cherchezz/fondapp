@@ -226,7 +226,7 @@ class ReporteVentaView(ft.Container):
             self.app_page.update()
 
     def on_fecha_inicio_changed(self, e):
-        val = e.control.value
+        val = getattr(e, "value", None) or getattr(e.control, "value", None)
         if val:
             if isinstance(val, str):
                 d = datetime.strptime(val[:10], "%Y-%m-%d").date()
@@ -242,7 +242,7 @@ class ReporteVentaView(ft.Container):
             self.generar_reportes()
 
     def on_fecha_fin_changed(self, e):
-        val = e.control.value
+        val = getattr(e, "value", None) or getattr(e.control, "value", None)
         if val:
             if isinstance(val, str):
                 d = datetime.strptime(val[:10], "%Y-%m-%d").date()
@@ -258,18 +258,24 @@ class ReporteVentaView(ft.Container):
             self.generar_reportes()
 
     def on_hora_inicio_changed(self, e):
+        val = getattr(e, "value", None) or getattr(e.control, "value", None)
         tz = obtener_tzinfo()
-        t_val = _parse_time_value(e.control.value, self.dt_inicio.time())
+        t_val = _parse_time_value(val, self.dt_inicio.time())
         self.dt_inicio = datetime.combine(self.dt_inicio.date(), t_val, tzinfo=tz)
+        if hasattr(self, "time_picker_inicio"):
+            self.time_picker_inicio.value = t_val
         self.dd_rango_fecha.value = "custom"
         self.actualizar_visibilidad_custom(True)
         self.actualizar_texto_botones_fecha()
         self.generar_reportes()
 
     def on_hora_fin_changed(self, e):
+        val = getattr(e, "value", None) or getattr(e.control, "value", None)
         tz = obtener_tzinfo()
-        t_val = _parse_time_value(e.control.value, self.dt_fin.time())
+        t_val = _parse_time_value(val, self.dt_fin.time())
         self.dt_fin = datetime.combine(self.dt_fin.date(), t_val, tzinfo=tz)
+        if hasattr(self, "time_picker_fin"):
+            self.time_picker_fin.value = t_val
         self.dd_rango_fecha.value = "custom"
         self.actualizar_visibilidad_custom(True)
         self.actualizar_texto_botones_fecha()
@@ -316,19 +322,47 @@ class ReporteVentaView(ft.Container):
                 pass
 
     def actualizar_texto_botones_fecha(self):
-        if hasattr(self, "btn_fecha_inicio") and hasattr(self, "btn_fecha_fin"):
-            self.btn_fecha_inicio.text = f"Desde: {self.dt_inicio.strftime('%Y-%m-%d')}"
-            self.btn_fecha_fin.text = f"Hasta: {self.dt_fin.strftime('%Y-%m-%d')}"
+        txt_f_ini = f"Desde: {self.dt_inicio.strftime('%Y-%m-%d')}"
+        txt_f_fin = f"Hasta: {self.dt_fin.strftime('%Y-%m-%d')}"
+        txt_h_ini = f"Hora: {self.dt_inicio.strftime('%H:%M')}"
+        txt_h_fin = f"Hora: {self.dt_fin.strftime('%H:%M')}"
+
+        if hasattr(self, "lbl_fecha_inicio"):
+            self.lbl_fecha_inicio.value = txt_f_ini
             try:
-                self.btn_fecha_inicio.update()
-                self.btn_fecha_fin.update()
+                self.lbl_fecha_inicio.update()
             except Exception:
                 pass
 
-        if hasattr(self, "btn_hora_inicio") and hasattr(self, "btn_hora_fin"):
-            self.btn_hora_inicio.text = f"Hora: {self.dt_inicio.strftime('%H:%M')}"
-            self.btn_hora_fin.text = f"Hora: {self.dt_fin.strftime('%H:%M')}"
+        if hasattr(self, "lbl_fecha_fin"):
+            self.lbl_fecha_fin.value = txt_f_fin
             try:
+                self.lbl_fecha_fin.update()
+            except Exception:
+                pass
+
+        if hasattr(self, "lbl_hora_inicio"):
+            self.lbl_hora_inicio.value = txt_h_ini
+            try:
+                self.lbl_hora_inicio.update()
+            except Exception:
+                pass
+
+        if hasattr(self, "lbl_hora_fin"):
+            self.lbl_hora_fin.value = txt_h_fin
+            try:
+                self.lbl_hora_fin.update()
+            except Exception:
+                pass
+
+        if hasattr(self, "btn_fecha_inicio"):
+            self.btn_fecha_inicio.text = txt_f_ini
+            self.btn_fecha_fin.text = txt_f_fin
+            self.btn_hora_inicio.text = txt_h_ini
+            self.btn_hora_fin.text = txt_h_fin
+            try:
+                self.btn_fecha_inicio.update()
+                self.btn_fecha_fin.update()
                 self.btn_hora_inicio.update()
                 self.btn_hora_fin.update()
             except Exception:
@@ -379,27 +413,43 @@ class ReporteVentaView(ft.Container):
             on_select=self.on_preset_fecha_changed,
         )
 
+        self.lbl_fecha_inicio = ft.Text(f"Desde: {self.dt_inicio.strftime('%Y-%m-%d')}")
         self.btn_fecha_inicio = ft.OutlinedButton(
-            f"Desde: {self.dt_inicio.strftime('%Y-%m-%d')}",
-            icon=ft.Icons.CALENDAR_MONTH,
+            content=ft.Row(
+                controls=[ft.Icon(ft.Icons.CALENDAR_MONTH, size=18), self.lbl_fecha_inicio],
+                spacing=6,
+                tight=True,
+            ),
             on_click=self.abrir_picker_inicio,
         )
 
+        self.lbl_hora_inicio = ft.Text(f"Hora: {self.dt_inicio.strftime('%H:%M')}")
         self.btn_hora_inicio = ft.OutlinedButton(
-            f"Hora: {self.dt_inicio.strftime('%H:%M')}",
-            icon=ft.Icons.ACCESS_TIME,
+            content=ft.Row(
+                controls=[ft.Icon(ft.Icons.ACCESS_TIME, size=18), self.lbl_hora_inicio],
+                spacing=6,
+                tight=True,
+            ),
             on_click=self.abrir_time_picker_inicio,
         )
 
+        self.lbl_fecha_fin = ft.Text(f"Hasta: {self.dt_fin.strftime('%Y-%m-%d')}")
         self.btn_fecha_fin = ft.OutlinedButton(
-            f"Hasta: {self.dt_fin.strftime('%Y-%m-%d')}",
-            icon=ft.Icons.CALENDAR_MONTH,
+            content=ft.Row(
+                controls=[ft.Icon(ft.Icons.CALENDAR_MONTH, size=18), self.lbl_fecha_fin],
+                spacing=6,
+                tight=True,
+            ),
             on_click=self.abrir_picker_fin,
         )
 
+        self.lbl_hora_fin = ft.Text(f"Hora: {self.dt_fin.strftime('%H:%M')}")
         self.btn_hora_fin = ft.OutlinedButton(
-            f"Hora: {self.dt_fin.strftime('%H:%M')}",
-            icon=ft.Icons.ACCESS_TIME,
+            content=ft.Row(
+                controls=[ft.Icon(ft.Icons.ACCESS_TIME, size=18), self.lbl_hora_fin],
+                spacing=6,
+                tight=True,
+            ),
             on_click=self.abrir_time_picker_fin,
         )
 
