@@ -19,5 +19,4 @@ PRINTER = {
     "columnas":48,
 }
 
-TIME_ZONE = os.getenv("TIME_ZONE", os.getenv("TIMEZONE", "America/Santiago"))
-TIMEZONE = TIME_ZONE
+TIME_ZONE = os.getenv("TIME_ZONE", "America/Santiago")
