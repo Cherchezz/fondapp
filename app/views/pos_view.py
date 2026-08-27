@@ -407,41 +407,46 @@ class PosView(ft.Container):
 
             comision_unit = prod.precio_cliente - prod.precio_garzon
             cards.append(
-                ft.Card(
-                    content=ft.Container(
-                        padding=12,
-                        width=180,
-                        content=ft.Column(
-                            controls=[
-                                img_widget,
-                                ft.Text(
-                                    prod.nombre,
-                                    weight=ft.FontWeight.BOLD,
-                                    size=14,
-                                    max_lines=2,
-                                    overflow=ft.TextOverflow.ELLIPSIS,
-                                    text_align=ft.TextAlign.CENTER,
-                                ),
-                                ft.Text(
-                                    f"${prod.precio_cliente:,}".replace(",", "."),
-                                    size=16,
-                                    color=ft.Colors.GREEN_400,
-                                    weight=ft.FontWeight.BOLD,
-                                ),
-                                ft.ElevatedButton(
-                                    "Agregar",
-                                    icon=ft.Icons.ADD_SHOPPING_CART,
-                                    style=ft.ButtonStyle(
-                                        color=ft.Colors.WHITE,
-                                        bgcolor=ft.Colors.GREEN_700,
+                ft.GestureDetector(
+                    on_tap=lambda e, p=prod: self.add_to_cart(p),
+                    on_secondary_tap=lambda e, p=prod: self.modify_qty(p.id, -1),
+                    content=ft.Card(
+                        content=ft.Container(
+                            padding=12,
+                            width=180,
+                            tooltip="Clic Izquierdo: +1 | Clic Derecho: -1",
+                            content=ft.Column(
+                                controls=[
+                                    img_widget,
+                                    ft.Text(
+                                        prod.nombre,
+                                        weight=ft.FontWeight.BOLD,
+                                        size=14,
+                                        max_lines=2,
+                                        overflow=ft.TextOverflow.ELLIPSIS,
+                                        text_align=ft.TextAlign.CENTER,
                                     ),
-                                    on_click=lambda e, p=prod: self.add_to_cart(p),
-                                ),
-                            ],
-                            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                            spacing=6,
-                        ),
-                    )
+                                    ft.Text(
+                                        f"${prod.precio_cliente:,}".replace(",", "."),
+                                        size=16,
+                                        color=ft.Colors.GREEN_400,
+                                        weight=ft.FontWeight.BOLD,
+                                    ),
+                                    ft.ElevatedButton(
+                                        "Agregar",
+                                        icon=ft.Icons.ADD_SHOPPING_CART,
+                                        style=ft.ButtonStyle(
+                                            color=ft.Colors.WHITE,
+                                            bgcolor=ft.Colors.GREEN_700,
+                                        ),
+                                        on_click=lambda e, p=prod: self.add_to_cart(p),
+                                    ),
+                                ],
+                                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                                spacing=6,
+                            ),
+                        )
+                    ),
                 )
             )
         self.grid_products.controls = cards
