@@ -707,12 +707,24 @@ class PosView(ft.Container):
         vuelto = max(0, recibido_val - total) if recibido_val > 0 else 0
         self.lbl_vuelto.value = f"Vuelto: ${vuelto:,}".replace(",", ".")
 
-    def set_preset_bill(self, bill_val):
-        total = self.get_cart_total()
+    def modify_preset_bill(self, bill_val, is_add=True):
         if bill_val == "exacto":
-            self.tf_monto_recibido.value = str(total)
+            total = self.get_cart_total()
+            self.tf_monto_recibido.value = str(total) if total > 0 else ""
         else:
-            self.tf_monto_recibido.value = str(bill_val)
+            try:
+                current_val = int(self.tf_monto_recibido.value or 0)
+            except ValueError:
+                current_val = 0
+
+            delta = int(bill_val)
+            if is_add:
+                new_val = current_val + delta
+            else:
+                new_val = max(0, current_val - delta)
+
+            self.tf_monto_recibido.value = str(new_val) if new_val > 0 else ""
+
         self.on_monto_recibido_changed()
         if hasattr(self, "app_page") and self.app_page:
             self.app_page.update()
@@ -948,6 +960,19 @@ class PosView(ft.Container):
             color=ft.Colors.GREEN_400,
         )
 
+        def create_bill_chip(label, value):
+            return ft.GestureDetector(
+                on_tap=lambda e, v=value: self.modify_preset_bill(v, is_add=True),
+                on_secondary_tap=lambda e, v=value: self.modify_preset_bill(v, is_add=False),
+                content=ft.Container(
+                    content=ft.Text(label, size=12, weight=ft.FontWeight.BOLD),
+                    padding=ft.Padding.symmetric(horizontal=10, vertical=6),
+                    border_radius=6,
+                    border=ft.Border.all(1, ft.Colors.BLUE_400),
+                    bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                ),
+            )
+
         self.container_vuelto = ft.Column(
             controls=[
                 ft.Row(
@@ -956,25 +981,27 @@ class PosView(ft.Container):
                         ft.ElevatedButton(
                             "Exacto",
                             style=ft.ButtonStyle(color=ft.Colors.WHITE, bgcolor=ft.Colors.BLUE_700),
-                            on_click=lambda e: self.set_preset_bill("exacto"),
+                            on_click=lambda e: self.modify_preset_bill("exacto"),
                         ),
                     ],
                     spacing=8,
                 ),
                 ft.Row(
                     controls=[
-                        ft.OutlinedButton(
-                            "$5.000",
-                            on_click=lambda e: self.set_preset_bill(5000),
-                        ),
-                        ft.OutlinedButton(
-                            "$10.000",
-                            on_click=lambda e: self.set_preset_bill(10000),
-                        ),
-                        ft.OutlinedButton(
-                            "$20.000",
-                            on_click=lambda e: self.set_preset_bill(20000),
-                        ),
+                        ft.Text(
+                            "Billetes (Clic izq: sumar | Clic der: restar):",
+                            size=11,
+                            color=ft.Colors.GREY_400,
+                        )
+                    ]
+                ),
+                ft.Row(
+                    controls=[
+                        create_bill_chip("$1.000", 1000),
+                        create_bill_chip("$2.000", 2000),
+                        create_bill_chip("$5.000", 5000),
+                        create_bill_chip("$10.000", 10000),
+                        create_bill_chip("$20.000", 20000),
                     ],
                     wrap=True,
                     spacing=6,
@@ -987,12 +1014,12 @@ class PosView(ft.Container):
                     alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                 ),
             ],
-            spacing=8,
+            spacing=6,
             visible=False,
         )
 
         self.lbl_total_cliente = ft.Text(
-            "$0", size=20, weight=ft.FontWeight.BOLD, color=ft.Colors.GREEN_400
+            "$0", size=32, weight=ft.FontWeight.BOLD, color=ft.Colors.GREEN_400
         )
         self.lbl_total_garzon = ft.Text(
             "$0", size=16, weight=ft.FontWeight.BOLD, color=ft.Colors.AMBER_400
@@ -1020,12 +1047,22 @@ class PosView(ft.Container):
                     ft.Row(controls=[self.dd_metodo]),
                     self.container_vuelto,
                     ft.Divider(),
-                    ft.Row(
-                        controls=[
-                            ft.Text("Total Cliente:"),
-                            self.lbl_total_cliente,
-                        ],
-                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                    ft.Container(
+                        padding=ft.Padding.symmetric(horizontal=12, vertical=8),
+                        border_radius=8,
+                        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                        border=ft.Border.all(1, ft.Colors.GREEN_600),
+                        content=ft.Row(
+                            controls=[
+                                ft.Text(
+                                    "Total Cliente:",
+                                    size=16,
+                                    weight=ft.FontWeight.BOLD,
+                                ),
+                                self.lbl_total_cliente,
+                            ],
+                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                        ),
                     ),
                     ft.ElevatedButton(
                         "Procesar Venta",
