@@ -36,9 +36,9 @@ class PosView(ft.Container):
         # 1. Obtener/crear la caja local según el /etc/machine-id de la computadora
         try:
             self.caja_local = venta_se.obtener_o_crear_caja_local()
-            self.badge_caja.value = f"Caja N° {self.caja_local.id}"
-        except Exception as ex:
-            self.badge_caja.value = "Caja N° 1 (Default)"
+        except Exception:
+            pass
+        self.update_header_badge()
 
         # 2. Cargar listas de catálogo, garzones y métodos de pago
         self.garzones = garzon_se.listar_garzones(solo_activos=True)
@@ -75,7 +75,6 @@ class PosView(ft.Container):
 
     def mostrar_modal_login_cajero(self, e=None):
         self.tf_search_cajero.value = ""
-        self.tf_login_rut.value = ""
         self.render_cajeros_grid()
         self.dlg_cajero.open = True
         self.app_page.update()
@@ -169,7 +168,7 @@ class PosView(ft.Container):
                     padding=20,
                     content=ft.Text(
                         "No se encontraron cajeros activos que coincidan con la búsqueda.",
-                        color=ft.Colors.GREY_400,
+                        color=ft.Colors.RED_400,
                     ),
                 )
             )
@@ -185,43 +184,33 @@ class PosView(ft.Container):
         )
         self.app_page.update()
 
-    def login_cajero_por_rut(self, e=None):
-        rut_ingresado = self.tf_login_rut.value.strip()
-
-        if not rut_ingresado:
-            self.show_snack("Ingrese un RUT de cajero", is_error=True)
-            return
-
-        cajero = cajero_se.obtener_cajero_por_rut(rut_ingresado)
-        if not cajero:
-            self.show_snack(
-                f"No existe ningún cajero registrado con el RUT '{rut_ingresado}'",
-                is_error=True,
-            )
-            return
-
-        if not cajero.activo:
-            self.show_snack(
-                f"El cajero '{cajero.nombre} {cajero.apellido}' está inactivo",
-                is_error=True,
-            )
-            return
-
-        self.seleccionar_cajero_directo(cajero)
+    def update_header_badge(self):
+        caja_str = f"Caja N° {self.caja_local.id}" if self.caja_local else "Caja N° 1"
+        cajero_str = (
+            f"{self.cajero_actual.nombre} {self.cajero_actual.apellido}"
+            if self.cajero_actual
+            else "(Sin Sesión)"
+        )
+        garzon_str = (
+            f"{self.garzon_actual.nombre} {self.garzon_actual.apellido}"
+            if self.garzon_actual
+            else "(No seleccionado)"
+        )
+        self.badge_caja.value = (
+            f"{caja_str}   |   Cajero: {cajero_str}   |   Garzón: {garzon_str}"
+        )
 
     def update_cajero_label(self):
-        caja_str = f"Caja N° {self.caja_local.id}" if self.caja_local else "Caja N° 1"
+        self.update_header_badge()
         if self.cajero_actual:
             cajero_name = f"{self.cajero_actual.nombre} {self.cajero_actual.apellido}"
-            self.badge_caja.value = f"{caja_str}   |   Cajero: {cajero_name}"
             self.btn_cajero_status.text = f"Cajero: {cajero_name}"
             self.btn_cajero_status.icon = ft.Icons.ACCOUNT_CIRCLE
             self.btn_cajero_status.style = ft.ButtonStyle(
                 color=ft.Colors.WHITE, bgcolor=ft.Colors.GREY_800
             )
         else:
-            self.badge_caja.value = f"{caja_str}   |   Cajero: (Sin Sesión)"
-            self.btn_cajero_status.text = "Ingresar Cajero (RUT)"
+            self.btn_cajero_status.text = "Seleccionar Cajero"
             self.btn_cajero_status.icon = ft.Icons.LOCK
             self.btn_cajero_status.style = ft.ButtonStyle(
                 color=ft.Colors.WHITE, bgcolor=ft.Colors.BLUE_700
@@ -325,7 +314,7 @@ class PosView(ft.Container):
                     padding=20,
                     content=ft.Text(
                         "No se encontraron garzones que coincidan con la búsqueda.",
-                        color=ft.Colors.GREY_400,
+                        color=ft.Colors.RED_400,
                     ),
                 )
             )
@@ -342,6 +331,7 @@ class PosView(ft.Container):
         self.app_page.update()
 
     def update_garzon_button_label(self):
+        self.update_header_badge()
         if self.garzon_actual:
             self.btn_garzon_select.text = f"Garzón: {self.garzon_actual.nombre} {self.garzon_actual.apellido}"
             self.btn_garzon_select.icon = ft.Icons.CHECK_CIRCLE
@@ -728,7 +718,7 @@ class PosView(ft.Container):
         )
 
         self.btn_cajero_status = ft.ElevatedButton(
-            "Ingresar Cajero (RUT)",
+            "Seleccionar Cajero",
             icon=ft.Icons.ACCOUNT_CIRCLE,
             style=ft.ButtonStyle(color=ft.Colors.WHITE, bgcolor=ft.Colors.BLUE_700),
             on_click=self.mostrar_modal_login_cajero,
@@ -928,14 +918,6 @@ class PosView(ft.Container):
             prefix_icon=ft.Icons.SEARCH,
             autofocus=True,
             on_change=self.filtrar_cajeros,
-            expand=True,
-        )
-
-        self.tf_login_rut = ft.TextField(
-            label="O ingresar RUT manualmente",
-            prefix_icon=ft.Icons.BADGE,
-            on_submit=self.login_cajero_por_rut,
-            width=260,
         )
 
         self.grid_cajeros = ft.Row(wrap=True, spacing=10)
@@ -946,7 +928,7 @@ class PosView(ft.Container):
                 controls=[
                     ft.Icon(ft.Icons.ACCOUNT_CIRCLE, color=ft.Colors.BLUE_400),
                     ft.Text(
-                        "Autenticación y Selección de Cajero",
+                        "Selección de Cajero",
                         weight=ft.FontWeight.BOLD,
                     ),
                     ft.Container(expand=True),
@@ -962,21 +944,7 @@ class PosView(ft.Container):
                 padding=12,
                 content=ft.Column(
                     controls=[
-                        ft.Row(
-                            controls=[
-                                self.tf_search_cajero,
-                                self.tf_login_rut,
-                                ft.ElevatedButton(
-                                    "Validar RUT",
-                                    icon=ft.Icons.CHECK,
-                                    style=ft.ButtonStyle(
-                                        color=ft.Colors.WHITE, bgcolor=ft.Colors.BLUE_600
-                                    ),
-                                    on_click=self.login_cajero_por_rut,
-                                ),
-                            ],
-                            spacing=10,
-                        ),
+                        self.tf_search_cajero,
                         ft.Divider(),
                         ft.Container(
                             expand=True,
@@ -1011,7 +979,7 @@ class PosView(ft.Container):
                 controls=[
                     ft.Icon(ft.Icons.PERSON_SEARCH, color=ft.Colors.DEEP_ORANGE_400),
                     ft.Text(
-                        "Selección Rápida de Garzón (80+ Garzones)",
+                        "Selección Rápida de Garzón",
                         weight=ft.FontWeight.BOLD,
                     ),
                     ft.Container(expand=True),
@@ -1045,10 +1013,20 @@ class PosView(ft.Container):
             ],
         )
 
-        # Registrar el evento de la tecla F2 para abrir el modal de garzones
+        # Registrar eventos de teclado: F2 para modal de garzones, Escape para cerrar modales
         def on_page_keyboard(e: ft.KeyboardEvent):
             if e.key == "F2":
                 self.abrir_modal_garzon()
+            elif e.key in ("Escape", "Esc"):
+                closed = False
+                if getattr(self, "dlg_cajero", None) and self.dlg_cajero.open:
+                    self.dlg_cajero.open = False
+                    closed = True
+                if getattr(self, "dlg_garzon", None) and self.dlg_garzon.open:
+                    self.dlg_garzon.open = False
+                    closed = True
+                if closed and hasattr(self, "app_page") and self.app_page:
+                    self.app_page.update()
 
         if hasattr(self.app_page, "on_keyboard_event"):
             self.app_page.on_keyboard_event = on_page_keyboard
