@@ -373,6 +373,62 @@ class PosView(ft.Container):
         self.render_products_grid()
         self.app_page.update()
 
+    def _build_product_card(self, prod):
+        if prod.imagen_producto:
+            img_widget = ft.Image(
+                src=prod.imagen_producto,
+                width=150,
+                height=90,
+                fit="cover",
+                border_radius=6,
+            )
+        else:
+            img_widget = ft.Icon(
+                ft.Icons.RESTAURANT_MENU, size=40, color=ft.Colors.AMBER_400
+            )
+
+        return ft.GestureDetector(
+            on_tap=lambda e, p=prod: self.add_to_cart(p),
+            on_secondary_tap=lambda e, p=prod: self.modify_qty(p.id, -1),
+            content=ft.Card(
+                content=ft.Container(
+                    padding=12,
+                    width=180,
+                    tooltip="Clic Izquierdo: +1 | Clic Derecho: -1",
+                    content=ft.Column(
+                        controls=[
+                            img_widget,
+                            ft.Text(
+                                prod.nombre,
+                                weight=ft.FontWeight.BOLD,
+                                size=14,
+                                max_lines=2,
+                                overflow=ft.TextOverflow.ELLIPSIS,
+                                text_align=ft.TextAlign.CENTER,
+                            ),
+                            ft.Text(
+                                f"${prod.precio_cliente:,}".replace(",", "."),
+                                size=16,
+                                color=ft.Colors.GREEN_400,
+                                weight=ft.FontWeight.BOLD,
+                            ),
+                            ft.ElevatedButton(
+                                "Agregar",
+                                icon=ft.Icons.ADD_SHOPPING_CART,
+                                style=ft.ButtonStyle(
+                                    color=ft.Colors.WHITE,
+                                    bgcolor=ft.Colors.GREEN_700,
+                                ),
+                                on_click=lambda e, p=prod: self.add_to_cart(p),
+                            ),
+                        ],
+                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                        spacing=6,
+                    ),
+                )
+            ),
+        )
+
     def render_products_grid(self):
         filtered = [
             p
@@ -380,66 +436,80 @@ class PosView(ft.Container):
             if self.categoria_seleccionada_id is None
             or p.categoria.id == self.categoria_seleccionada_id
         ]
-        cards = []
-        for prod in filtered:
-            if prod.imagen_producto:
-                img_widget = ft.Image(
-                    src=prod.imagen_producto,
-                    width=150,
-                    height=90,
-                    fit="cover",
-                    border_radius=6,
-                )
-            else:
-                img_widget = ft.Icon(
-                    ft.Icons.RESTAURANT_MENU, size=40, color=ft.Colors.AMBER_400
+
+        if not filtered:
+            self.catalog_listview.controls = [
+                ft.Text("No hay productos disponibles.", color=ft.Colors.GREY_400)
+            ]
+            return
+
+        if self.categoria_seleccionada_id is None:
+            cats_dict = {c.id: c.nombre for c in self.categorias}
+            grouped = {}
+            for p in filtered:
+                cid = p.categoria.id if (p.categoria and hasattr(p.categoria, "id")) else 0
+                if cid not in grouped:
+                    grouped[cid] = []
+                grouped[cid].append(p)
+
+            section_controls = []
+            for cid, prods_in_cat in grouped.items():
+                prods_in_cat.sort(key=lambda p: p.nombre.lower() if p.nombre else "")
+                cat_name = cats_dict.get(
+                    cid,
+                    prods_in_cat[0].categoria.nombre
+                    if (prods_in_cat and prods_in_cat[0].categoria)
+                    else "Sin Categoría",
                 )
 
-            comision_unit = prod.precio_cliente - prod.precio_garzon
-            cards.append(
-                ft.GestureDetector(
-                    on_tap=lambda e, p=prod: self.add_to_cart(p),
-                    on_secondary_tap=lambda e, p=prod: self.modify_qty(p.id, -1),
-                    content=ft.Card(
-                        content=ft.Container(
-                            padding=12,
-                            width=180,
-                            tooltip="Clic Izquierdo: +1 | Clic Derecho: -1",
-                            content=ft.Column(
+                cards_row = ft.Row(
+                    wrap=True,
+                    spacing=12,
+                    controls=[self._build_product_card(p) for p in prods_in_cat],
+                )
+
+                section_controls.append(
+                    ft.Column(
+                        controls=[
+                            ft.Row(
                                 controls=[
-                                    img_widget,
-                                    ft.Text(
-                                        prod.nombre,
-                                        weight=ft.FontWeight.BOLD,
-                                        size=14,
-                                        max_lines=2,
-                                        overflow=ft.TextOverflow.ELLIPSIS,
-                                        text_align=ft.TextAlign.CENTER,
+                                    ft.Icon(
+                                        ft.Icons.CATEGORY_OUTLINED,
+                                        size=18,
+                                        color=ft.Colors.DEEP_ORANGE_400,
                                     ),
                                     ft.Text(
-                                        f"${prod.precio_cliente:,}".replace(",", "."),
-                                        size=16,
-                                        color=ft.Colors.GREEN_400,
+                                        cat_name,
+                                        size=15,
                                         weight=ft.FontWeight.BOLD,
+                                        color=ft.Colors.DEEP_ORANGE_300,
                                     ),
-                                    ft.ElevatedButton(
-                                        "Agregar",
-                                        icon=ft.Icons.ADD_SHOPPING_CART,
-                                        style=ft.ButtonStyle(
-                                            color=ft.Colors.WHITE,
-                                            bgcolor=ft.Colors.GREEN_700,
-                                        ),
-                                        on_click=lambda e, p=prod: self.add_to_cart(p),
+                                    ft.Text(
+                                        f"({len(prods_in_cat)})",
+                                        size=12,
+                                        color=ft.Colors.GREY_400,
                                     ),
                                 ],
-                                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                                 spacing=6,
                             ),
-                        )
-                    ),
+                            ft.Divider(height=1, color=ft.Colors.DEEP_ORANGE_400),
+                            ft.Container(height=4),
+                            cards_row,
+                            ft.Container(height=12),
+                        ],
+                        spacing=4,
+                    )
                 )
+
+            self.catalog_listview.controls = section_controls
+        else:
+            filtered.sort(key=lambda p: p.nombre.lower() if p.nombre else "")
+            cards_row = ft.Row(
+                wrap=True,
+                spacing=12,
+                controls=[self._build_product_card(p) for p in filtered],
             )
-        self.grid_products.controls = cards
+            self.catalog_listview.controls = [cards_row]
 
     def add_to_cart(self, producto):
         pid = producto.id
@@ -528,7 +598,7 @@ class PosView(ft.Container):
 
         propina_val = 0
         try:
-            propina_val = int(self.tf_propina.value or 0)
+            propina_val = max(0, int(self.tf_propina.value or 0))
         except ValueError:
             pass
 
@@ -574,16 +644,28 @@ class PosView(ft.Container):
         )
         propina_val = 0
         try:
-            propina_val = int(self.tf_propina.value or 0)
+            propina_val = max(0, int(self.tf_propina.value or 0))
         except ValueError:
             pass
         return tot_cliente + propina_val
 
     def on_monto_recibido_changed(self, e=None):
         total = self.get_cart_total()
+        val_str = (self.tf_monto_recibido.value or "").strip()
         recibido_val = 0
+
+        if val_str.startswith("-"):
+            self.tf_monto_recibido.value = ""
+            val_str = ""
+            self.show_snack("El monto de pago no puede ser un valor negativo", is_error=True)
+
         try:
-            recibido_val = int(self.tf_monto_recibido.value or 0)
+            val_int = int(val_str or 0)
+            if val_int < 0:
+                self.tf_monto_recibido.value = ""
+                val_int = 0
+                self.show_snack("El monto de pago no puede ser un valor negativo", is_error=True)
+            recibido_val = val_int
         except ValueError:
             pass
 
@@ -608,8 +690,20 @@ class PosView(ft.Container):
 
     def on_propina_changed(self, e):
         self.auto_propina_10 = False
+        val_str = (self.tf_propina.value or "").strip()
+        if val_str.startswith("-"):
+            self.tf_propina.value = "0"
+            self.show_snack("La propina no puede ser un valor negativo", is_error=True)
+        else:
+            try:
+                if int(val_str) < 0:
+                    self.tf_propina.value = "0"
+                    self.show_snack("La propina no puede ser un valor negativo", is_error=True)
+            except ValueError:
+                pass
         self.update_cart_ui()
-        self.app_page.update()
+        if hasattr(self, "app_page") and self.app_page:
+            self.app_page.update()
 
     def procesar_venta(self, e):
         if not self.cajero_actual:
@@ -753,7 +847,7 @@ class PosView(ft.Container):
 
         # Categorías y Grilla de Productos
         self.row_categories = ft.Row(wrap=True, spacing=8)
-        self.grid_products = ft.Row(wrap=True, spacing=12)
+        self.catalog_listview = ft.ListView(expand=True, spacing=10)
 
         catalog_container = ft.Column(
             expand=True,
@@ -762,7 +856,7 @@ class PosView(ft.Container):
                 ft.Divider(height=10),
                 ft.Container(
                     expand=True,
-                    content=ft.ListView(controls=[self.grid_products]),
+                    content=self.catalog_listview,
                 ),
             ],
         )
