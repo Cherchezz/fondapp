@@ -82,7 +82,7 @@ def formatear_ticket_garzon(venta: VentaDTO) -> str:
 
     lineas = [
         "=" * ANCHO_TICKET,
-        "TICKET GARZÓN".center(ANCHO_TICKET),
+        "TICKET GARZON".center(ANCHO_TICKET),
         "=" * ANCHO_TICKET,
         f"Ticket N°: {venta.id}".ljust(24) + f"Caja: {venta.numero_caja}".rjust(24),
         f"Fecha: {fecha_hora_str}".ljust(ANCHO_TICKET),
