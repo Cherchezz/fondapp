@@ -1093,14 +1093,19 @@ class PosView(ft.Container):
                         spacing=6,
                     ),
                     self.container_vuelto,
-                    ft.ElevatedButton(
-                        "Procesar Venta",
-                        icon=ft.Icons.RECEIPT,
-                        style=ft.ButtonStyle(
-                            color=ft.Colors.WHITE, bgcolor=ft.Colors.GREEN_600
-                        ),
-                        height=48,
-                        on_click=self.procesar_venta,
+                    ft.Row(
+                        controls=[
+                            ft.ElevatedButton(
+                                "Procesar Venta",
+                                icon=ft.Icons.RECEIPT,
+                                style=ft.ButtonStyle(
+                                    color=ft.Colors.WHITE, bgcolor=ft.Colors.GREEN_600
+                                ),
+                                height=48,
+                                on_click=self.procesar_venta,
+                            ),
+                        ],
+                        alignment=ft.MainAxisAlignment.CENTER,
                     ),
                     ft.Container(height=35),
                 ],
