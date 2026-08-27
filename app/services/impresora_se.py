@@ -278,13 +278,13 @@ def formatear_reporte_ventas_garzon(reporte: ReporteVentaGarzonDTO) -> str:
     for item in reporte.items:
         garzon_str = item.garzon_nombre[:24].ljust(25)
         cant_str = str(item.cantidad_productos).rjust(10)
-        total_str = f"${item.total_precio_cliente:,}".replace(",", ".").rjust(13)
+        total_str = f"${item.total_precio_garzon:,}".replace(",", ".").rjust(13)
         lineas.append(f"{garzon_str}{cant_str}{total_str}")
 
     lineas.append("-" * ANCHO_TICKET)
     lineas.append("TOTAL PRODUCTOS:".ljust(35) + str(reporte.total_productos).rjust(13))
     total_val = f"${reporte.total_general:,}".replace(",", ".")
-    lineas.append("TOTAL CLIENTE:".ljust(35) + total_val.rjust(13))
+    lineas.append("TOTAL:".ljust(35) + total_val.rjust(13))
     lineas.append("=" * ANCHO_TICKET)
 
     return "\n".join(lineas)

@@ -28,7 +28,7 @@ class ReporteVentaGarzonItemDTO(BaseModel):
     garzon_id: int
     garzon_nombre: str
     cantidad_productos: NonNegativeInt
-    total_precio_cliente: NonNegativeInt
+    total_precio_garzon: NonNegativeInt
 
     model_config = ConfigDict(from_attributes=True)
 

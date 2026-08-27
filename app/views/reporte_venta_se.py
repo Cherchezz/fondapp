@@ -140,7 +140,6 @@ class ReporteVentaView(ft.Container):
         self.table_cat.rows = rows
         self.lbl_tot_cat.value = f"${rep.total_general:,}".replace(",", ".")
         self.lbl_cant_cat.value = str(sum(i.cantidad for i in rep.items))
-        self.lbl_ticket_cat.value = impresora_se.formatear_reporte_ventas_categoria(rep)
 
     def render_tabla_garzon(self):
         if not self.reporte_garzon_actual:
@@ -156,7 +155,7 @@ class ReporteVentaView(ft.Container):
                         ft.DataCell(ft.Text(str(item.cantidad_productos), weight=ft.FontWeight.BOLD)),
                         ft.DataCell(
                             ft.Text(
-                                f"${item.total_precio_cliente:,}".replace(",", "."),
+                                f"${item.total_precio_garzon:,}".replace(",", "."),
                                 color=ft.Colors.GREEN_400,
                                 weight=ft.FontWeight.BOLD,
                             )
@@ -168,7 +167,6 @@ class ReporteVentaView(ft.Container):
         self.table_garzon.rows = rows
         self.lbl_tot_garzon.value = f"${rep.total_general:,}".replace(",", ".")
         self.lbl_cant_garzon.value = str(rep.total_productos)
-        self.lbl_ticket_garzon.value = impresora_se.formatear_reporte_ventas_garzon(rep)
 
     def imprimir_cat(self, e):
         if not self.reporte_cat_actual:
@@ -504,7 +502,6 @@ class ReporteVentaView(ft.Container):
         # Tab 1: Reporte por Categoría
         self.lbl_tot_cat = ft.Text("$0", size=22, weight=ft.FontWeight.BOLD, color=ft.Colors.GREEN_400)
         self.lbl_cant_cat = ft.Text("0", size=22, weight=ft.FontWeight.BOLD, color=ft.Colors.BLUE_400)
-        self.lbl_ticket_cat = ft.Text("", font_family="monospace", size=11, color=ft.Colors.WHITE70)
 
         self.table_cat = ft.DataTable(
             columns=[
@@ -518,69 +515,48 @@ class ReporteVentaView(ft.Container):
 
         tab_cat_content = ft.Container(
             padding=16,
-            content=ft.Row(
+            expand=True,
+            content=ft.Column(
                 expand=True,
                 controls=[
-                    ft.Column(
-                        expand=3,
+                    ft.Row(
                         controls=[
-                            ft.Row(
-                                controls=[
-                                    ft.Card(
-                                        content=ft.Container(
-                                            padding=12,
-                                            width=200,
-                                            content=ft.Column(
-                                                controls=[
-                                                    ft.Text("Total Productos Vendidos", size=12, color=ft.Colors.GREY_400),
-                                                    self.lbl_cant_cat,
-                                                ]
-                                            ),
-                                        )
+                            ft.Card(
+                                content=ft.Container(
+                                    padding=12,
+                                    width=200,
+                                    content=ft.Column(
+                                        controls=[
+                                            ft.Text("Total Productos Vendidos", size=12, color=ft.Colors.GREY_400),
+                                            self.lbl_cant_cat,
+                                        ]
                                     ),
-                                    ft.Card(
-                                        content=ft.Container(
-                                            padding=12,
-                                            width=220,
-                                            content=ft.Column(
-                                                controls=[
-                                                    ft.Text("Monto Total Cliente", size=12, color=ft.Colors.GREY_400),
-                                                    self.lbl_tot_cat,
-                                                ]
-                                            ),
-                                        )
-                                    ),
-                                    ft.ElevatedButton(
-                                        "Imprimir Ticket",
-                                        icon=ft.Icons.PRINT,
-                                        style=ft.ButtonStyle(color=ft.Colors.WHITE, bgcolor=ft.Colors.BLUE_600),
-                                        on_click=self.imprimir_cat,
-                                    ),
-                                ],
-                                spacing=16,
+                                )
                             ),
-                            ft.Divider(height=10),
-                            ft.Text("Ventas por Producto y Categoría", size=16, weight=ft.FontWeight.BOLD),
-                            ft.Container(expand=True, content=ft.ListView(controls=[self.table_cat])),
+                            ft.Card(
+                                content=ft.Container(
+                                    padding=12,
+                                    width=220,
+                                    content=ft.Column(
+                                        controls=[
+                                            ft.Text("Monto Total Cliente", size=12, color=ft.Colors.GREY_400),
+                                            self.lbl_tot_cat,
+                                        ]
+                                    ),
+                                )
+                            ),
+                            ft.ElevatedButton(
+                                "Imprimir Ticket",
+                                icon=ft.Icons.PRINT,
+                                style=ft.ButtonStyle(color=ft.Colors.WHITE, bgcolor=ft.Colors.BLUE_600),
+                                on_click=self.imprimir_cat,
+                            ),
                         ],
+                        spacing=16,
                     ),
-                    ft.Card(
-                        content=ft.Container(
-                            padding=16,
-                            width=340,
-                            bgcolor=ft.Colors.GREY_900,
-                            content=ft.Column(
-                                controls=[
-                                    ft.Text("Vista Previa del Ticket", weight=ft.FontWeight.BOLD, color=ft.Colors.ORANGE_400),
-                                    ft.Divider(),
-                                    ft.Container(
-                                        expand=True,
-                                        content=ft.ListView(controls=[self.lbl_ticket_cat]),
-                                    ),
-                                ]
-                            ),
-                        )
-                    ),
+                    ft.Divider(height=10),
+                    ft.Text("Ventas por Producto y Categoría", size=16, weight=ft.FontWeight.BOLD),
+                    ft.Container(expand=True, content=ft.ListView(controls=[self.table_cat])),
                 ],
             ),
         )
@@ -588,82 +564,60 @@ class ReporteVentaView(ft.Container):
         # Tab 2: Reporte por Garzón
         self.lbl_tot_garzon = ft.Text("$0", size=22, weight=ft.FontWeight.BOLD, color=ft.Colors.GREEN_400)
         self.lbl_cant_garzon = ft.Text("0", size=22, weight=ft.FontWeight.BOLD, color=ft.Colors.BLUE_400)
-        self.lbl_ticket_garzon = ft.Text("", font_family="monospace", size=11, color=ft.Colors.WHITE70)
 
         self.table_garzon = ft.DataTable(
             columns=[
                 ft.DataColumn(ft.Text("Garzón")),
                 ft.DataColumn(ft.Text("Cant. Productos Vendidos")),
-                ft.DataColumn(ft.Text("Total Precio Cliente")),
+                ft.DataColumn(ft.Text("Total")),
             ],
             expand=True,
         )
 
         tab_garzon_content = ft.Container(
             padding=16,
-            content=ft.Row(
+            expand=True,
+            content=ft.Column(
                 expand=True,
                 controls=[
-                    ft.Column(
-                        expand=3,
+                    ft.Row(
                         controls=[
-                            ft.Row(
-                                controls=[
-                                    ft.Card(
-                                        content=ft.Container(
-                                            padding=12,
-                                            width=200,
-                                            content=ft.Column(
-                                                controls=[
-                                                    ft.Text("Total Productos Vendidos", size=12, color=ft.Colors.GREY_400),
-                                                    self.lbl_cant_garzon,
-                                                ]
-                                            ),
-                                        )
+                            ft.Card(
+                                content=ft.Container(
+                                    padding=12,
+                                    width=200,
+                                    content=ft.Column(
+                                        controls=[
+                                            ft.Text("Total Productos Vendidos", size=12, color=ft.Colors.GREY_400),
+                                            self.lbl_cant_garzon,
+                                        ]
                                     ),
-                                    ft.Card(
-                                        content=ft.Container(
-                                            padding=12,
-                                            width=220,
-                                            content=ft.Column(
-                                                controls=[
-                                                    ft.Text("Venta Total Garzones", size=12, color=ft.Colors.GREY_400),
-                                                    self.lbl_tot_garzon,
-                                                ]
-                                            ),
-                                        )
-                                    ),
-                                    ft.ElevatedButton(
-                                        "Imprimir Ticket",
-                                        icon=ft.Icons.PRINT,
-                                        style=ft.ButtonStyle(color=ft.Colors.WHITE, bgcolor=ft.Colors.BLUE_600),
-                                        on_click=self.imprimir_garzon,
-                                    ),
-                                ],
-                                spacing=16,
+                                )
                             ),
-                            ft.Divider(height=10),
-                            ft.Text("Resumen de Ventas por Garzón", size=16, weight=ft.FontWeight.BOLD),
-                            ft.Container(expand=True, content=ft.ListView(controls=[self.table_garzon])),
+                            ft.Card(
+                                content=ft.Container(
+                                    padding=12,
+                                    width=220,
+                                    content=ft.Column(
+                                        controls=[
+                                            ft.Text("Venta Total Garzones", size=12, color=ft.Colors.GREY_400),
+                                            self.lbl_tot_garzon,
+                                        ]
+                                    ),
+                                )
+                            ),
+                            ft.ElevatedButton(
+                                "Imprimir Ticket",
+                                icon=ft.Icons.PRINT,
+                                style=ft.ButtonStyle(color=ft.Colors.WHITE, bgcolor=ft.Colors.BLUE_600),
+                                on_click=self.imprimir_garzon,
+                            ),
                         ],
+                        spacing=16,
                     ),
-                    ft.Card(
-                        content=ft.Container(
-                            padding=16,
-                            width=340,
-                            bgcolor=ft.Colors.GREY_900,
-                            content=ft.Column(
-                                controls=[
-                                    ft.Text("Vista Previa del Ticket", weight=ft.FontWeight.BOLD, color=ft.Colors.ORANGE_400),
-                                    ft.Divider(),
-                                    ft.Container(
-                                        expand=True,
-                                        content=ft.ListView(controls=[self.lbl_ticket_garzon]),
-                                    ),
-                                ]
-                            ),
-                        )
-                    ),
+                    ft.Divider(height=10),
+                    ft.Text("Resumen de Ventas por Garzón", size=16, weight=ft.FontWeight.BOLD),
+                    ft.Container(expand=True, content=ft.ListView(controls=[self.table_garzon])),
                 ],
             ),
         )

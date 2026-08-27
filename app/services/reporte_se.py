@@ -116,13 +116,14 @@ def obtener_reporte_ventas_garzon(
         f_ini_utc = convertir_a_utc(fecha_inicio)
         f_fin_utc = convertir_a_utc(fecha_fin)
 
+        subtotal_expr = func.sum(LineaVenta.subtotal_garzon)
         stmt = (
             select(
                 Garzon.id.label("garzon_id"),
                 Garzon.nombre.label("garzon_nombre"),
                 Garzon.apellido.label("garzon_apellido"),
                 func.sum(LineaVenta.cantidad).label("cantidad_productos"),
-                func.sum(LineaVenta.subtotal_cliente).label("total_precio_cliente"),
+                subtotal_expr.label("total_precio_garzon"),
             )
             .select_from(LineaVenta)
             .join(Venta, LineaVenta.venta_id == Venta.id)
@@ -141,7 +142,7 @@ def obtener_reporte_ventas_garzon(
             stmt = stmt.where(Venta.garzon_id == garzon_id)
 
         stmt = stmt.group_by(Garzon.id, Garzon.nombre, Garzon.apellido).order_by(
-            Garzon.nombre, Garzon.apellido
+            subtotal_expr.desc()
         )
 
         rows = s.execute(stmt).all()
@@ -153,12 +154,12 @@ def obtener_reporte_ventas_garzon(
                     garzon_id=r.garzon_id,
                     garzon_nombre=f"{r.garzon_nombre} {r.garzon_apellido}",
                     cantidad_productos=int(r.cantidad_productos or 0),
-                    total_precio_cliente=int(r.total_precio_cliente or 0),
+                    total_precio_garzon=int(r.total_precio_garzon or 0),
                 )
             )
 
         total_productos = sum(i.cantidad_productos for i in items)
-        total_general = sum(i.total_precio_cliente for i in items)
+        total_general = sum(i.total_precio_garzon for i in items)
 
         return ReporteVentaGarzonDTO(
             numero_caja=numero_caja,

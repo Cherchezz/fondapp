@@ -449,14 +449,18 @@ def test_reporte_ventas_garzon_service(db_session):
     reporte = reporte_se.obtener_reporte_ventas_garzon(fecha_inicio, fecha_fin, numero_caja=2, db=db_session)
     assert len(reporte.items) == 2
     assert reporte.total_productos == 6
-    assert reporte.total_general == 36000
+    assert reporte.total_general == 30000  # (4*5000) + (2*5000)
+    assert reporte.items[0].garzon_nombre == "Juan Soto"
+    assert reporte.items[0].total_precio_garzon == 20000
+    assert reporte.items[1].garzon_nombre == "Maria Jara"
+    assert reporte.items[1].total_precio_garzon == 10000
 
     # Probar formateo de ticket
     ticket_text = impresora_se.formatear_reporte_ventas_garzon(reporte)
     assert "REPORTE VENTAS GARZON" in ticket_text
     assert "Juan Soto" in ticket_text
     assert "Maria Jara" in ticket_text
-    assert "$36.000" in ticket_text
+    assert "$30.000" in ticket_text
 
 
 def test_serial_machine_obtener_id():
@@ -505,7 +509,9 @@ def test_reporte_venta_view_cargar_cajas_dropdown(db_session, monkeypatch):
     from unittest.mock import MagicMock
     import flet as ft
     from app.views.reporte_venta_se import ReporteVentaView
-    from app.dto.cajaDTO import CajaCreateDTO
+    from app.dto.cajaDTO import CajaDTO, CajaCreateDTO
+
+    monkeypatch.setattr("app.services.venta_se.listar_cajas", lambda solo_activas=False, db=None: [CajaDTO(id=1, activo=True), CajaDTO(id=2, activo=True)])
 
     # Create dummy cajas in DB
     venta_se.crear_caja(CajaCreateDTO(id_machine="test-machine-1", activo=True), db=db_session)
