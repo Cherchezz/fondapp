@@ -629,6 +629,14 @@ class PosView(ft.Container):
                 self.auto_propina_10 = False
                 self.tf_propina.value = "0"
 
+        if getattr(self, "btn_propina_10", None):
+            if getattr(self, "auto_propina_10", False):
+                self.btn_propina_10.style.bgcolor = ft.Colors.GREEN_600
+                self.btn_propina_10.icon = ft.Icons.CHECK
+            else:
+                self.btn_propina_10.style.bgcolor = ft.Colors.AMBER_800
+                self.btn_propina_10.icon = ft.Icons.PERCENT
+
         propina_val = 0
         try:
             propina_val = max(0, int(self.tf_propina.value or 0))
@@ -690,7 +698,7 @@ class PosView(ft.Container):
         else:
             self.container_vuelto.visible = False
             self.tf_monto_recibido.value = ""
-            self.lbl_vuelto.value = "Vuelto: $0"
+            self.lbl_vuelto.value = "$0"
         if hasattr(self, "app_page") and self.app_page:
             self.app_page.update()
 
@@ -727,7 +735,15 @@ class PosView(ft.Container):
             pass
 
         vuelto = max(0, recibido_val - total) if recibido_val > 0 else 0
-        self.lbl_vuelto.value = f"Vuelto: ${vuelto:,}".replace(",", ".")
+        self.lbl_vuelto.value = f"${vuelto:,}".replace(",", ".")
+
+        if getattr(self, "btn_exacto", None):
+            if recibido_val > 0 and recibido_val == total:
+                self.btn_exacto.style.bgcolor = ft.Colors.GREEN_600
+                self.btn_exacto.icon = ft.Icons.CHECK
+            else:
+                self.btn_exacto.style.bgcolor = ft.Colors.BLUE_700
+                self.btn_exacto.icon = None
 
     def modify_preset_bill(self, bill_val, is_add=True):
         if bill_val == "exacto":
@@ -752,7 +768,9 @@ class PosView(ft.Container):
             self.app_page.update()
 
     def calcular_propina_10(self, e=None):
-        self.auto_propina_10 = True
+        self.auto_propina_10 = not getattr(self, "auto_propina_10", False)
+        if not self.auto_propina_10:
+            self.tf_propina.value = "0"
         self.update_cart_ui()
         if hasattr(self, "app_page") and self.app_page:
             self.app_page.update()
@@ -975,8 +993,8 @@ class PosView(ft.Container):
         )
 
         self.lbl_vuelto = ft.Text(
-            "Vuelto: $0",
-            size=15,
+            "$0",
+            size=28,
             weight=ft.FontWeight.BOLD,
             color=ft.Colors.GREEN_400,
         )
@@ -994,15 +1012,17 @@ class PosView(ft.Container):
                 ),
             )
 
+        self.btn_exacto = ft.ElevatedButton(
+            "Exacto",
+            style=ft.ButtonStyle(color=ft.Colors.WHITE, bgcolor=ft.Colors.BLUE_700),
+            on_click=lambda e: self.modify_preset_bill("exacto"),
+        )
+
         self.container_vuelto = ft.Column(
             controls=[
                 ft.Row(
                     controls=[
-                        ft.ElevatedButton(
-                            "Exacto",
-                            style=ft.ButtonStyle(color=ft.Colors.WHITE, bgcolor=ft.Colors.BLUE_700),
-                            on_click=lambda e: self.modify_preset_bill("exacto"),
-                        ),
+                        self.btn_exacto,
                         self.tf_monto_recibido,
                     ],
                     spacing=8,
@@ -1027,12 +1047,18 @@ class PosView(ft.Container):
                     wrap=True,
                     spacing=6,
                 ),
-                ft.Row(
-                    controls=[
-                        ft.Text("Vuelto a entregar:", size=13),
-                        self.lbl_vuelto,
-                    ],
-                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                ft.Container(
+                    padding=ft.Padding.symmetric(horizontal=12, vertical=8),
+                    border_radius=8,
+                    bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                    border=ft.Border.all(1, ft.Colors.GREEN_600),
+                    content=ft.Row(
+                        controls=[
+                            ft.Text("Vuelto a entregar:", size=14, weight=ft.FontWeight.BOLD),
+                            self.lbl_vuelto,
+                        ],
+                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                    ),
                 ),
             ],
             spacing=6,
