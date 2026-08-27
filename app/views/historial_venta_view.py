@@ -53,14 +53,27 @@ class HistorialVentaView(ft.Container):
                             controls=[
                                 ft.Row(
                                     controls=[
-                                        ft.Icon(
-                                            ft.Icons.RECEIPT_LONG,
-                                            color=ft.Colors.DEEP_ORANGE_400,
+                                        ft.Row(
+                                            controls=[
+                                                ft.Icon(
+                                                    ft.Icons.RECEIPT_LONG,
+                                                    color=ft.Colors.DEEP_ORANGE_400,
+                                                ),
+                                                ft.Text(
+                                                    f"Comanda Ticket #{v.id}",
+                                                    weight=ft.FontWeight.BOLD,
+                                                    size=14,
+                                                ),
+                                            ],
+                                            spacing=6,
                                         ),
-                                        ft.Text(
-                                            f"Comanda Ticket #{v.id}",
-                                            weight=ft.FontWeight.BOLD,
-                                            size=14,
+                                        ft.IconButton(
+                                            icon=ft.Icons.RECEIPT_LONG,
+                                            icon_color=ft.Colors.BLUE_400,
+                                            tooltip="Ver Detalle",
+                                            on_click=lambda e, venta_obj=v: self.mostrar_modal_detalle(
+                                                venta_obj
+                                            ),
                                         ),
                                     ],
                                     alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
