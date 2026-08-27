@@ -1001,6 +1001,7 @@ class PosView(ft.Container):
                         height=48,
                         on_click=self.procesar_venta,
                     ),
+                    ft.Container(height=35),
                 ],
                 spacing=10,
             ),
