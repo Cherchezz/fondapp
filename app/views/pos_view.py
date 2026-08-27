@@ -935,8 +935,8 @@ class PosView(ft.Container):
 
         row_propina = ft.Row(
             controls=[
-                self.tf_propina,
                 self.btn_propina_10,
+                self.tf_propina,
             ],
             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
         )
