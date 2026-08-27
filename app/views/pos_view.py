@@ -84,6 +84,21 @@ class PosView(ft.Container):
         self.render_cajeros_grid(query)
         self.app_page.update()
 
+    def submit_search_cajero(self, e=None):
+        query = self.tf_search_cajero.value.lower().strip() if self.tf_search_cajero.value else ""
+        cajeros_activos = cajero_se.listar_cajeros(solo_activos=True)
+        filtered = [
+            c
+            for c in cajeros_activos
+            if not query
+            or query in c.nombre.lower()
+            or query in c.apellido.lower()
+            or query in c.rut.lower()
+            or query in str(c.id)
+        ]
+        if len(filtered) == 1:
+            self.seleccionar_cajero_directo(filtered[0])
+
     def render_cajeros_grid(self, filter_text=""):
         cajeros_activos = cajero_se.listar_cajeros(solo_activos=True)
         filtered = [
@@ -141,15 +156,18 @@ class PosView(ft.Container):
                                     color=ft.Colors.GREY_400,
                                 ),
                                 ft.ElevatedButton(
-                                    "Iniciar Sesión"
+                                    "Seleccionar"
                                     if not is_selected
-                                    else "Activo",
+                                    else "Seleccionado",
                                     icon=ft.Icons.CHECK if is_selected else None,
                                     style=ft.ButtonStyle(
                                         color=ft.Colors.WHITE,
-                                        bgcolor=ft.Colors.GREEN_600
-                                        if is_selected
-                                        else ft.Colors.BLUE_700,
+                                        bgcolor={
+                                            ft.ControlState.HOVERED: ft.Colors.GREEN_400,
+                                            ft.ControlState.DEFAULT: ft.Colors.GREEN_600
+                                            if is_selected
+                                            else ft.Colors.BLUE_700,
+                                        },
                                     ),
                                     on_click=lambda e, cajero_obj=c: self.seleccionar_cajero_directo(
                                         cajero_obj
@@ -231,6 +249,20 @@ class PosView(ft.Container):
         self.render_garzones_grid(query)
         self.app_page.update()
 
+    def submit_search_garzon(self, e=None):
+        query = self.tf_search_garzon.value.lower().strip() if self.tf_search_garzon.value else ""
+        filtered = [
+            g
+            for g in self.garzones
+            if not query
+            or query in g.nombre.lower()
+            or query in g.apellido.lower()
+            or query in g.rut.lower()
+            or query in str(g.id)
+        ]
+        if len(filtered) == 1:
+            self.seleccionar_garzon(filtered[0])
+
     def render_garzones_grid(self, filter_text=""):
         filtered = [
             g
@@ -293,9 +325,12 @@ class PosView(ft.Container):
                                     icon=ft.Icons.CHECK if is_selected else None,
                                     style=ft.ButtonStyle(
                                         color=ft.Colors.WHITE,
-                                        bgcolor=ft.Colors.GREEN_600
-                                        if is_selected
-                                        else ft.Colors.ORANGE_700,
+                                        bgcolor={
+                                            ft.ControlState.HOVERED: ft.Colors.GREEN_400,
+                                            ft.ControlState.DEFAULT: ft.Colors.GREEN_600
+                                            if is_selected
+                                            else ft.Colors.ORANGE_700,
+                                        },
                                     ),
                                     on_click=lambda e, garzon_obj=g: self.seleccionar_garzon(
                                         garzon_obj
@@ -1013,6 +1048,7 @@ class PosView(ft.Container):
             prefix_icon=ft.Icons.SEARCH,
             autofocus=True,
             on_change=self.filtrar_cajeros,
+            on_submit=self.submit_search_cajero,
         )
 
         self.grid_cajeros = ft.Row(wrap=True, spacing=10)
@@ -1064,6 +1100,7 @@ class PosView(ft.Container):
             prefix_icon=ft.Icons.SEARCH,
             autofocus=True,
             on_change=self.filtrar_garzones,
+            on_submit=self.submit_search_garzon,
         )
 
         self.grid_garzones = ft.Row(wrap=True, spacing=10)
