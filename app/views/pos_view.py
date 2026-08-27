@@ -624,7 +624,7 @@ class PosView(ft.Container):
         if getattr(self, "auto_propina_10", False):
             if self.carrito:
                 propina_10 = round(tot_cliente * 0.10)
-                self.tf_propina.value = str(propina_10)
+                self.tf_propina.value = f"{propina_10:,}".replace(",", ".")
             else:
                 self.auto_propina_10 = False
                 self.tf_propina.value = "0"
@@ -639,7 +639,8 @@ class PosView(ft.Container):
 
         propina_val = 0
         try:
-            propina_val = max(0, int(self.tf_propina.value or 0))
+            digits = "".join(ch for ch in (self.tf_propina.value or "") if ch.isdigit())
+            propina_val = int(digits) if digits else 0
         except ValueError:
             pass
 
@@ -709,7 +710,8 @@ class PosView(ft.Container):
         )
         propina_val = 0
         try:
-            propina_val = max(0, int(self.tf_propina.value or 0))
+            digits = "".join(ch for ch in (self.tf_propina.value or "") if ch.isdigit())
+            propina_val = int(digits) if digits else 0
         except ValueError:
             pass
         return tot_cliente + propina_val
@@ -717,22 +719,21 @@ class PosView(ft.Container):
     def on_monto_recibido_changed(self, e=None):
         total = self.get_cart_total()
         val_str = (self.tf_monto_recibido.value or "").strip()
-        recibido_val = 0
 
-        if val_str.startswith("-"):
+        if "-" in val_str:
             self.tf_monto_recibido.value = ""
             val_str = ""
             self.show_snack("El monto de pago no puede ser un valor negativo", is_error=True)
 
-        try:
-            val_int = int(val_str or 0)
-            if val_int < 0:
-                self.tf_monto_recibido.value = ""
-                val_int = 0
-                self.show_snack("El monto de pago no puede ser un valor negativo", is_error=True)
-            recibido_val = val_int
-        except ValueError:
-            pass
+        digits = "".join(ch for ch in val_str if ch.isdigit())
+        recibido_val = 0
+        if digits:
+            recibido_val = int(digits)
+            formatted = f"{recibido_val:,}".replace(",", ".")
+            if self.tf_monto_recibido.value != formatted:
+                self.tf_monto_recibido.value = formatted
+        else:
+            self.tf_monto_recibido.value = ""
 
         vuelto = max(0, recibido_val - total) if recibido_val > 0 else 0
         self.lbl_vuelto.value = f"${vuelto:,}".replace(",", ".")
@@ -748,12 +749,11 @@ class PosView(ft.Container):
     def modify_preset_bill(self, bill_val, is_add=True):
         if bill_val == "exacto":
             total = self.get_cart_total()
-            self.tf_monto_recibido.value = str(total) if total > 0 else ""
+            new_val = total
         else:
-            try:
-                current_val = int(self.tf_monto_recibido.value or 0)
-            except ValueError:
-                current_val = 0
+            raw_str = self.tf_monto_recibido.value or ""
+            digits = "".join(ch for ch in raw_str if ch.isdigit())
+            current_val = int(digits) if digits else 0
 
             delta = int(bill_val)
             if is_add:
@@ -761,7 +761,10 @@ class PosView(ft.Container):
             else:
                 new_val = max(0, current_val - delta)
 
-            self.tf_monto_recibido.value = str(new_val) if new_val > 0 else ""
+        if new_val > 0:
+            self.tf_monto_recibido.value = f"{new_val:,}".replace(",", ".")
+        else:
+            self.tf_monto_recibido.value = ""
 
         self.on_monto_recibido_changed()
         if hasattr(self, "app_page") and self.app_page:
@@ -775,19 +778,23 @@ class PosView(ft.Container):
         if hasattr(self, "app_page") and self.app_page:
             self.app_page.update()
 
-    def on_propina_changed(self, e):
+    def on_propina_changed(self, e=None):
         self.auto_propina_10 = False
         val_str = (self.tf_propina.value or "").strip()
-        if val_str.startswith("-"):
+        if "-" in val_str:
             self.tf_propina.value = "0"
             self.show_snack("La propina no puede ser un valor negativo", is_error=True)
+            val_str = "0"
+
+        digits = "".join(ch for ch in val_str if ch.isdigit())
+        if digits:
+            val_int = int(digits)
+            formatted = f"{val_int:,}".replace(",", ".")
+            if self.tf_propina.value != formatted:
+                self.tf_propina.value = formatted
         else:
-            try:
-                if int(val_str) < 0:
-                    self.tf_propina.value = "0"
-                    self.show_snack("La propina no puede ser un valor negativo", is_error=True)
-            except ValueError:
-                pass
+            self.tf_propina.value = "0"
+
         self.update_cart_ui()
         if hasattr(self, "app_page") and self.app_page:
             self.app_page.update()
@@ -813,7 +820,8 @@ class PosView(ft.Container):
 
         propina_val = 0
         try:
-            propina_val = int(self.tf_propina.value or 0)
+            digits = "".join(ch for ch in (self.tf_propina.value or "") if ch.isdigit())
+            propina_val = int(digits) if digits else 0
         except ValueError:
             pass
 
@@ -823,7 +831,8 @@ class PosView(ft.Container):
 
         if metodo and metodo.permite_vuelto:
             try:
-                monto_recibido_val = int(self.tf_monto_recibido.value or 0)
+                digits = "".join(ch for ch in (self.tf_monto_recibido.value or "") if ch.isdigit())
+                monto_recibido_val = int(digits) if digits else 0
             except ValueError:
                 pass
 
@@ -847,7 +856,7 @@ class PosView(ft.Container):
             numero_caja=caja_num,
             cajero_id=self.cajero_actual.id,
             garzon_id=self.garzon_actual.id,
-            metodo_pago_id=int(self.dd_metodo.value),
+            metodo_pago_id=metodo.id,
             propina=propina_val,
             monto_recibido=monto_recibido_val,
             vuelto=vuelto_val,
@@ -856,7 +865,9 @@ class PosView(ft.Container):
 
         try:
             venta_creada = venta_se.crear_venta(v_data)
-            
+            venta_creada.monto_recibido = monto_recibido_val
+            venta_creada.vuelto = vuelto_val
+
             # Intentar imprimir el ticket desde la vista POS
             try:
                 impresora_se.imprimir_ticket_venta(venta_creada)
@@ -959,10 +970,12 @@ class PosView(ft.Container):
         )
 
         self.tf_propina = ft.TextField(
-            label="Propina ($)",
+            label="Propina",
             value="0",
             keyboard_type=ft.KeyboardType.NUMBER,
             width=130,
+            text_align=ft.TextAlign.RIGHT,
+            prefix=ft.Text("$ "),
             on_change=self.on_propina_changed,
         )
 
@@ -985,10 +998,12 @@ class PosView(ft.Container):
         self.row_metodos_pago = ft.Row(wrap=True, spacing=8)
 
         self.tf_monto_recibido = ft.TextField(
-            label="Paga con ($)",
+            label="Paga con",
             value="",
             keyboard_type=ft.KeyboardType.NUMBER,
             expand=True,
+            text_align=ft.TextAlign.RIGHT,
+            prefix=ft.Text("$ "),
             on_change=self.on_monto_recibido_changed,
         )
 
