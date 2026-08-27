@@ -46,13 +46,11 @@ class PosView(ft.Container):
         self.categorias = producto_se.listar_categorias()
         self.productos = producto_se.listar_productos(solo_activos=True)
 
-        # Poblar Selector de Método de Pago
-        self.dd_metodo.options = [
-            ft.dropdown.Option(str(m.id), m.nombre) for m in self.metodos_pago
-        ]
-        if self.metodos_pago:
-            self.dd_metodo.value = str(self.metodos_pago[0].id)
-            self.on_metodo_changed()
+        # Cargar métodos de pago y seleccionar el primero por defecto
+        if self.metodos_pago and not getattr(self, "metodo_pago_seleccionado_id", None):
+            self.metodo_pago_seleccionado_id = self.metodos_pago[0].id
+        self.render_metodos_pago_buttons()
+        self.on_metodo_changed()
 
         # Renderizar vistas
         self.render_category_chips()
@@ -648,16 +646,40 @@ class PosView(ft.Container):
         )
         self.on_monto_recibido_changed()
 
+    def render_metodos_pago_buttons(self):
+        btn_controls = []
+        for m in self.metodos_pago:
+            is_selected = (
+                getattr(self, "metodo_pago_seleccionado_id", None) == m.id
+            )
+            btn_controls.append(
+                ft.ElevatedButton(
+                    m.nombre,
+                    icon=ft.Icons.CHECK if is_selected else None,
+                    style=ft.ButtonStyle(
+                        color=ft.Colors.WHITE,
+                        bgcolor=ft.Colors.GREEN_600
+                        if is_selected
+                        else ft.Colors.GREY_800,
+                    ),
+                    on_click=lambda e, m_id=m.id: self.seleccionar_metodo_pago(m_id),
+                )
+            )
+        self.row_metodos_pago.controls = btn_controls
+
+    def seleccionar_metodo_pago(self, metodo_id):
+        self.metodo_pago_seleccionado_id = metodo_id
+        self.render_metodos_pago_buttons()
+        self.on_metodo_changed()
+        if hasattr(self, "app_page") and self.app_page:
+            self.app_page.update()
+
     def get_selected_metodo_pago(self):
-        if not self.dd_metodo.value:
+        if not getattr(self, "metodo_pago_seleccionado_id", None):
             return None
-        try:
-            m_id = int(self.dd_metodo.value)
-            for m in self.metodos_pago:
-                if m.id == m_id:
-                    return m
-        except ValueError:
-            pass
+        for m in self.metodos_pago:
+            if m.id == self.metodo_pago_seleccionado_id:
+                return m
         return None
 
     def on_metodo_changed(self, e=None):
@@ -767,7 +789,7 @@ class PosView(ft.Container):
             self.show_snack("El carrito está vacío. Agregue productos para realizar la venta.", is_error=True)
             return
 
-        if not self.dd_metodo.value:
+        if not self.get_selected_metodo_pago():
             self.show_snack("Seleccione un método de pago", is_error=True)
             return
 
@@ -941,9 +963,8 @@ class PosView(ft.Container):
             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
         )
 
-        self.dd_metodo = ft.Dropdown(
-            label="Método de Pago", expand=True, on_select=self.on_metodo_changed
-        )
+        self.metodo_pago_seleccionado_id = None
+        self.row_metodos_pago = ft.Row(wrap=True, spacing=8)
 
         self.tf_monto_recibido = ft.TextField(
             label="Paga con ($)",
@@ -977,12 +998,12 @@ class PosView(ft.Container):
             controls=[
                 ft.Row(
                     controls=[
-                        self.tf_monto_recibido,
                         ft.ElevatedButton(
                             "Exacto",
                             style=ft.ButtonStyle(color=ft.Colors.WHITE, bgcolor=ft.Colors.BLUE_700),
                             on_click=lambda e: self.modify_preset_bill("exacto"),
                         ),
+                        self.tf_monto_recibido,
                     ],
                     spacing=8,
                 ),
@@ -1025,6 +1046,24 @@ class PosView(ft.Container):
             "$0", size=16, weight=ft.FontWeight.BOLD, color=ft.Colors.AMBER_400
         )
 
+        container_total_cliente = ft.Container(
+            padding=ft.Padding.symmetric(horizontal=12, vertical=8),
+            border_radius=8,
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+            border=ft.Border.all(1, ft.Colors.GREEN_600),
+            content=ft.Row(
+                controls=[
+                    ft.Text(
+                        "Total Cliente:",
+                        size=16,
+                        weight=ft.FontWeight.BOLD,
+                    ),
+                    self.lbl_total_cliente,
+                ],
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            ),
+        )
+
         cart_panel = ft.Container(
             width=380,
             padding=12,
@@ -1044,26 +1083,16 @@ class PosView(ft.Container):
                     ),
                     row_propina,
                     ft.Divider(),
-                    ft.Row(controls=[self.dd_metodo]),
-                    self.container_vuelto,
+                    container_total_cliente,
                     ft.Divider(),
-                    ft.Container(
-                        padding=ft.Padding.symmetric(horizontal=12, vertical=8),
-                        border_radius=8,
-                        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
-                        border=ft.Border.all(1, ft.Colors.GREEN_600),
-                        content=ft.Row(
-                            controls=[
-                                ft.Text(
-                                    "Total Cliente:",
-                                    size=16,
-                                    weight=ft.FontWeight.BOLD,
-                                ),
-                                self.lbl_total_cliente,
-                            ],
-                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                        ),
+                    ft.Column(
+                        controls=[
+                            ft.Text("Método de Pago:", size=13, weight=ft.FontWeight.BOLD),
+                            self.row_metodos_pago,
+                        ],
+                        spacing=6,
                     ),
+                    self.container_vuelto,
                     ft.ElevatedButton(
                         "Procesar Venta",
                         icon=ft.Icons.RECEIPT,
