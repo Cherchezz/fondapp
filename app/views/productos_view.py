@@ -45,13 +45,6 @@ class ProductosView(ft.Container):
 
     def refresh_categorias(self):
         cats = producto_se.listar_categorias()
-        prods = producto_se.listar_productos()
-
-        # Conteo de productos por categoría
-        prod_counts = {}
-        for p in prods:
-            cat_id = p.categoria.id
-            prod_counts[cat_id] = prod_counts.get(cat_id, 0) + 1
 
         # Actualizar opciones en dropdowns (formulario nuevo prod, edit prod y filtro)
         cat_options = [ft.dropdown.Option(str(c.id), c.nombre) for c in cats]
@@ -73,18 +66,11 @@ class ProductosView(ft.Container):
             if search_query and search_query not in c.nombre.lower():
                 continue
 
-            c_count = prod_counts.get(c.id, 0)
             rows.append(
                 ft.DataRow(
                     cells=[
                         ft.DataCell(ft.Text(str(c.id), weight=ft.FontWeight.BOLD, color=ft.Colors.GREY_400)),
                         ft.DataCell(ft.Text(c.nombre, weight=ft.FontWeight.W_600, size=14)),
-                        ft.DataCell(
-                            ft.Chip(
-                                label=ft.Text(f"{c_count} producto(s)", size=12, color=ft.Colors.WHITE, weight=ft.FontWeight.W_500),
-                                bgcolor=ft.Colors.BLUE_900 if c_count > 0 else ft.Colors.SURFACE_CONTAINER_HIGH,
-                            )
-                        ),
                         ft.DataCell(
                             ft.Row(
                                 controls=[
@@ -653,7 +639,6 @@ class ProductosView(ft.Container):
             columns=[
                 ft.DataColumn(ft.Text("ID")),
                 ft.DataColumn(ft.Text("Nombre de Categoría")),
-                ft.DataColumn(ft.Text("Productos Asociados")),
                 ft.DataColumn(ft.Text("Acciones")),
             ],
             expand=True,
