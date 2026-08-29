@@ -93,7 +93,6 @@ class PosView(ft.Container):
             if not query
             or query in c.nombre.lower()
             or query in c.apellido.lower()
-            or query in c.rut.lower()
             or query in str(c.id)
         ]
         if len(filtered) == 1:
@@ -107,7 +106,6 @@ class PosView(ft.Container):
             if not filter_text
             or filter_text in c.nombre.lower()
             or filter_text in c.apellido.lower()
-            or filter_text in c.rut.lower()
             or filter_text in str(c.id)
         ]
 
@@ -262,7 +260,6 @@ class PosView(ft.Container):
             if not query
             or query in g.nombre.lower()
             or query in g.apellido.lower()
-            or query in g.rut.lower()
             or query in str(g.id)
         ]
         if len(filtered) == 1:
@@ -275,7 +272,6 @@ class PosView(ft.Container):
             if not filter_text
             or filter_text in g.nombre.lower()
             or filter_text in g.apellido.lower()
-            or filter_text in g.rut.lower()
             or filter_text in str(g.id)
         ]
 
@@ -1177,7 +1173,7 @@ class PosView(ft.Container):
 
         # Modal Autenticación / Selección Rápida de Cajero
         self.tf_search_cajero = ft.TextField(
-            label="Buscar Cajero por Nombre, Apellido, RUT o ID...",
+            label="Buscar Cajero por Nombre o ID...",
             prefix_icon=ft.Icons.SEARCH,
             autofocus=True,
             on_change=self.filtrar_cajeros,
@@ -1229,7 +1225,7 @@ class PosView(ft.Container):
 
         # Modal Búsqueda Rápida Garzón (>80 garzones)
         self.tf_search_garzon = ft.TextField(
-            label="Buscar por Nombre, Apellido, RUT o ID...",
+            label="Buscar Garzón por Nombre o ID...",
             prefix_icon=ft.Icons.SEARCH,
             autofocus=True,
             on_change=self.filtrar_garzones,
