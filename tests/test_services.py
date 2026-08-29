@@ -2,7 +2,7 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from app.models.database import Base
+from app.models.database import Base, _engine
 from app.dto.cajeroDTO import CajeroCreateDTO, CajeroUpdateDTO
 from app.dto.garzonDTO import GarzonCreateDTO, GarzonUpdateDTO
 from app.dto.productoDTO import CategoriaCreateDTO, CategoriaUpdateDTO, ProductoCreateDTO, ProductoUpdateDTO
@@ -15,7 +15,8 @@ import app.services.venta_se as venta_se
 
 
 @pytest.fixture
-def db_session():
+def db_session(monkeypatch):
+    Base.metadata.create_all(_engine)
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
     TestingSession = sessionmaker(bind=engine, expire_on_commit=False)
