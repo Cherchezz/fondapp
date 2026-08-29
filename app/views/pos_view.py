@@ -33,11 +33,13 @@ class PosView(ft.Container):
         self.init_ui()
 
     def load_data(self):
-        # 1. Obtener/crear la caja local según el /etc/machine-id de la computadora
+        # 1. Obtener/crear la caja local según el identificador de la máquina
         try:
             self.caja_local = venta_se.obtener_o_crear_caja_local()
-        except Exception:
-            pass
+            if self.caja_local and not self.caja_local.activo:
+                self.show_snack(f"Atención: La Caja N° {self.caja_local.id} está inactiva", is_error=True)
+        except Exception as ex:
+            self.show_snack(f"Error al identificar caja local: {str(ex)}", is_error=True)
         self.update_header_badge()
 
         # 2. Cargar listas de catálogo, garzones y métodos de pago
@@ -201,7 +203,12 @@ class PosView(ft.Container):
         self.app_page.update()
 
     def update_header_badge(self):
-        caja_str = f"Caja N° {self.caja_local.id}" if self.caja_local else "Caja N° 1"
+        if self.caja_local:
+            estado_str = "" if self.caja_local.activo else " (INACTIVA)"
+            caja_str = f"Caja N° {self.caja_local.id}{estado_str}"
+        else:
+            caja_str = "Caja N° (Sin asignar)"
+
         cajero_str = (
             f"{self.cajero_actual.nombre} {self.cajero_actual.apellido}"
             if self.cajero_actual
@@ -800,6 +807,20 @@ class PosView(ft.Container):
             self.app_page.update()
 
     def procesar_venta(self, e):
+        if not self.caja_local:
+            try:
+                self.caja_local = venta_se.obtener_o_crear_caja_local()
+            except Exception:
+                pass
+
+        if not self.caja_local:
+            self.show_snack("No se ha podido asignar una caja local a este equipo", is_error=True)
+            return
+
+        if not self.caja_local.activo:
+            self.show_snack(f"La Caja N° {self.caja_local.id} está inactiva. Contacte al administrador.", is_error=True)
+            return
+
         if not self.cajero_actual:
             self.show_snack("Debe ingresar un RUT de cajero para procesar ventas", is_error=True)
             self.mostrar_modal_login_cajero()

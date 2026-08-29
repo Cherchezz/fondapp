@@ -1,4 +1,5 @@
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 from app.dto.cajaDTO import CajaDTO, CajaCreateDTO, CajaUpdateDTO
 from app.dto.ventaDTO import (
@@ -128,6 +129,15 @@ def crear_venta(data: VentaCreateDTO, db: Session | None = None) -> VentaDTO:
             raise ValueError(f"El cajero con ID {data.cajero_id} no existe")
         if not cajero.activo:
             raise ValueError(f"El cajero con ID {cajero.nombre} {cajero.apellido} no está activo para realizar ventas")
+
+        # Validar Caja
+        caja = s.get(Caja, data.numero_caja)
+        if not caja:
+            caja = Caja(id=data.numero_caja, activo=True)
+            s.add(caja)
+            s.flush()
+        elif not caja.activo:
+            raise ValueError(f"La caja N° {caja.id} se encuentra inactiva")
 
         # Validar Garzón
         garzon = s.get(Garzon, data.garzon_id)
@@ -448,9 +458,17 @@ def obtener_o_crear_caja_local(db: Session | None = None) -> CajaDTO:
 
         nueva_caja = Caja(id_machine=machine_id)
         s.add(nueva_caja)
-        s.commit()
-        s.refresh(nueva_caja)
-        return CajaDTO.model_validate(nueva_caja)
+        try:
+            s.commit()
+            s.refresh(nueva_caja)
+            return CajaDTO.model_validate(nueva_caja)
+        except IntegrityError:
+            s.rollback()
+            if machine_id:
+                caja_existente = s.scalar(select(Caja).where(Caja.id_machine == machine_id))
+                if caja_existente:
+                    return CajaDTO.model_validate(caja_existente)
+            raise
 
     if db is not None:
         return _logic(db)

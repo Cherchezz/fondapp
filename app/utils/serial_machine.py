@@ -1,11 +1,14 @@
 import os
+import platform
+import uuid
 from pathlib import Path
 
 
 def obtener_id_machine() -> str | None:
     """Obtiene el identificador único del sistema host desde /etc/machine-id o /var/lib/dbus/machine-id.
 
-    Si los archivos no existen, están vacíos o no se pueden leer, retorna None.
+    Si los archivos no existen o no se pueden leer, genera un identificador alternativo
+    basado en el nombre del host y la dirección MAC de la máquina.
     """
     rutas_candidatas = [
         Path("/etc/machine-id"),
@@ -21,4 +24,13 @@ def obtener_id_machine() -> str | None:
         except Exception:
             continue
 
+    try:
+        node_name = platform.node()
+        mac_addr = hex(uuid.getnode())[2:]
+        if node_name or mac_addr:
+            return f"{node_name}-{mac_addr}"
+    except Exception:
+        pass
+
     return None
+

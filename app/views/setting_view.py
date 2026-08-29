@@ -136,6 +136,7 @@ class SettingView(ft.Container):
         try:
             caja = venta_se.obtener_o_crear_caja_local()
             self.show_snack(f"Caja {caja.id} vinculada exitosamente con el serial local")
+            self.refresh_machine_info()
             self.refresh_cajas()
         except Exception as ex:
             self.show_snack(f"Error al vincular caja local: {str(ex)}", is_error=True)

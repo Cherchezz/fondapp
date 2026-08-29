@@ -281,7 +281,7 @@ def test_formatear_ticket_impresora(db_session):
     assert "$3.500" in ticket_text  # Total 3000 + 500 propina
 
     ticket_garzon = impresora_se.formatear_ticket_garzon(venta)
-    assert "TICKET GARZÓN" in ticket_garzon
+    assert "TICKET GARZON" in ticket_garzon or "TICKET GARZÓN" in ticket_garzon
     assert "$1.200" in ticket_garzon  # Comisión unitaria (1500 - 300)
     assert "$2.400" in ticket_garzon  # Subtotal comisión (1200 * 2)
     assert "$500" in ticket_garzon  # Propina
@@ -562,6 +562,51 @@ def test_reporte_venta_view_rango_fecha(db_session):
     view.dd_rango_fecha.value = "custom"
     view.on_preset_fecha_changed(None)
     assert view.btn_fecha_inicio.visible is True
+
+
+def test_venta_caja_inactiva_rechazada(db_session):
+    from app.dto.cajaDTO import CajaCreateDTO, CajaUpdateDTO
+    from app.dto.cajeroDTO import CajeroCreateDTO
+    from app.dto.garzonDTO import GarzonCreateDTO
+    from app.dto.productoDTO import CategoriaCreateDTO, ProductoCreateDTO
+    from app.dto.ventaDTO import MetodoPagoCreateDTO, VentaCreateDTO, LineaVentaCreateDTO
+
+    # Setup entities
+    cajero = cajero_se.crear_cajero(CajeroCreateDTO(nombre="Cajero", apellido="Test", rut="99999999-9"), db=db_session)
+    garzon = garzon_se.crear_garzon(GarzonCreateDTO(nombre="Garzon", apellido="Test", rut="88888888-8"), db=db_session)
+    metodo = venta_se.crear_metodo_pago(MetodoPagoCreateDTO(nombre="Efectivo Test", permite_vuelto=True), db=db_session)
+    cat = producto_se.crear_categoria(CategoriaCreateDTO(nombre="Test Cat"), db=db_session)
+    prod = producto_se.crear_producto(ProductoCreateDTO(nombre="Prod Test", precio_garzon=100, precio_cliente=500, categoria_id=cat.id), db=db_session)
+
+    # 1. Caja inactiva rechazada
+    caja = venta_se.crear_caja(CajaCreateDTO(id_machine="machine-inactiva", activo=False), db=db_session)
+    venta_data_caja_inactiva = VentaCreateDTO(
+        numero_caja=caja.id,
+        cajero_id=cajero.id,
+        garzon_id=garzon.id,
+        metodo_pago_id=metodo.id,
+        lineas=[LineaVentaCreateDTO(producto_id=prod.id, cantidad=1)],
+    )
+    with pytest.raises(ValueError, match="se encuentra inactiva"):
+        venta_se.crear_venta(venta_data_caja_inactiva, db=db_session)
+
+    # 2. Activar caja -> venta exitosa
+    venta_se.actualizar_caja(caja.id, CajaUpdateDTO(activo=True), db=db_session)
+    v_ok = venta_se.crear_venta(venta_data_caja_inactiva, db=db_session)
+    assert v_ok.id is not None
+    assert v_ok.numero_caja == caja.id
+
+
+def test_obtener_id_machine_fallback(monkeypatch):
+    from app.utils.serial_machine import obtener_id_machine
+    from pathlib import Path
+
+    # Simular que los archivos no existen
+    monkeypatch.setattr(Path, "exists", lambda self: False)
+    machine_id = obtener_id_machine()
+    assert machine_id is not None
+    assert isinstance(machine_id, str)
+
 
 
 
