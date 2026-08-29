@@ -662,6 +662,24 @@ def test_reportes_view_init_and_load_data(db_session):
     assert len(view.dd_garzon_filter.options) >= 1
 
 
+def test_obtener_caja_local_sin_autocreacion(db_session, monkeypatch):
+    monkeypatch.setattr("app.services.venta_se.obtener_id_machine", lambda: "unique-machine-test-123")
+
+    # 1. Al no existir caja en la BD, obtener_caja_local debe retornar None sin insertar nada
+    caja = venta_se.obtener_caja_local(db=db_session)
+    assert caja is None
+
+    cajas_en_bd = venta_se.listar_cajas(db=db_session)
+    assert len(cajas_en_bd) == 0
+
+    # 2. Si se crea una caja vinculada a ese serial, ahora sí la debe retornar
+    venta_se.crear_caja(venta_se.CajaCreateDTO(id_machine="unique-machine-test-123", activo=True), db=db_session)
+    caja_encontrada = venta_se.obtener_caja_local(db=db_session)
+    assert caja_encontrada is not None
+    assert caja_encontrada.id_machine == "unique-machine-test-123"
+
+
+
 
 
 

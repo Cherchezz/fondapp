@@ -33,13 +33,15 @@ class PosView(ft.Container):
         self.init_ui()
 
     def load_data(self):
-        # 1. Obtener/crear la caja local según el identificador de la máquina
+        # 1. Obtener la caja local según el identificador de la máquina (sin auto-crear)
         try:
-            self.caja_local = venta_se.obtener_o_crear_caja_local()
-            if self.caja_local and not self.caja_local.activo:
+            self.caja_local = venta_se.obtener_caja_local()
+            if not self.caja_local:
+                self.show_snack("Este equipo no tiene una caja asignada. Vincule una caja en Configuración.", is_error=True)
+            elif not self.caja_local.activo:
                 self.show_snack(f"Atención: La Caja N° {self.caja_local.id} está inactiva", is_error=True)
         except Exception as ex:
-            self.show_snack(f"Error al identificar caja local: {str(ex)}", is_error=True)
+            self.show_snack(f"Error al obtener caja local: {str(ex)}", is_error=True)
         self.update_header_badge()
 
         # 2. Cargar listas de catálogo, garzones y métodos de pago
@@ -805,12 +807,12 @@ class PosView(ft.Container):
     def procesar_venta(self, e):
         if not self.caja_local:
             try:
-                self.caja_local = venta_se.obtener_o_crear_caja_local()
+                self.caja_local = venta_se.obtener_caja_local()
             except Exception:
                 pass
 
         if not self.caja_local:
-            self.show_snack("No se ha podido asignar una caja local a este equipo", is_error=True)
+            self.show_snack("No se ha asignado una caja a este equipo. Vincule una caja en Configuración.", is_error=True)
             return
 
         if not self.caja_local.activo:

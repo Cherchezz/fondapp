@@ -455,6 +455,17 @@ def obtener_caja_por_machine_id(
         return _logic(db_session)
 
 
+def obtener_caja_local(db: Session | None = None) -> CajaDTO | None:
+    """Obtiene la caja asignada a esta máquina según su serial o identificador único.
+
+    Retorna None si no hay ninguna caja registrada/vinculada a este equipo.
+    """
+    machine_id = obtener_id_machine()
+    if not machine_id:
+        return None
+    return obtener_caja_por_machine_id(machine_id, db=db)
+
+
 def obtener_o_crear_caja_local(db: Session | None = None) -> CajaDTO:
     """Obtiene la caja asignada a esta máquina según su serial (/etc/machine-id).
 

@@ -16,7 +16,7 @@ def main(page: ft.Page):
     page.spacing = 10
 
     # Inicializar Base de Datos y Datos Semilla
-    init_db_and_seed()
+    #init_db_and_seed()
 
     # Instanciar Vistas
     view_pos = PosView(page)
