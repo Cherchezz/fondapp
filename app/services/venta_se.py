@@ -233,6 +233,7 @@ def listar_ventas_paginadas(
     garzon_id: int | None = None,
     solo_activas: bool = False,
     query_search: str | None = None,
+    comision_pagada: bool | None = None,
     db: Session | None = None,
 ) -> tuple[list[VentaDTO], int, int]:
     def _logic(s: Session) -> tuple[list[VentaDTO], int, int]:
@@ -243,6 +244,8 @@ def listar_ventas_paginadas(
             stmt = stmt.where(Venta.garzon_id == garzon_id)
         if solo_activas:
             stmt = stmt.where(Venta.anulada.is_(False))
+        if comision_pagada is not None:
+            stmt = stmt.where(Venta.comision_pagada.is_(comision_pagada))
         if query_search and query_search.strip():
             q = query_search.strip()
             if q.isdigit():
@@ -256,6 +259,8 @@ def listar_ventas_paginadas(
             count_stmt = count_stmt.where(Venta.garzon_id == garzon_id)
         if solo_activas:
             count_stmt = count_stmt.where(Venta.anulada.is_(False))
+        if comision_pagada is not None:
+            count_stmt = count_stmt.where(Venta.comision_pagada.is_(comision_pagada))
         if query_search and query_search.strip().isdigit():
             count_stmt = count_stmt.where(Venta.id == int(query_search.strip()))
 
@@ -278,10 +283,17 @@ def listar_ventas(
     cajero_id: int | None = None,
     garzon_id: int | None = None,
     solo_activas: bool = False,
+    comision_pagada: bool | None = None,
     db: Session | None = None,
 ) -> list[VentaDTO]:
     ventas, _, _ = listar_ventas_paginadas(
-        page=1, page_size=100000, cajero_id=cajero_id, garzon_id=garzon_id, solo_activas=solo_activas, db=db
+        page=1,
+        page_size=100000,
+        cajero_id=cajero_id,
+        garzon_id=garzon_id,
+        solo_activas=solo_activas,
+        comision_pagada=comision_pagada,
+        db=db,
     )
     return ventas
 

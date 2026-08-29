@@ -608,6 +608,62 @@ def test_obtener_id_machine_fallback(monkeypatch):
     assert isinstance(machine_id, str)
 
 
+def test_listar_ventas_filtro_comision_pagada(db_session):
+    from app.dto.cajeroDTO import CajeroCreateDTO
+    from app.dto.garzonDTO import GarzonCreateDTO
+    from app.dto.productoDTO import CategoriaCreateDTO, ProductoCreateDTO
+    from app.dto.ventaDTO import MetodoPagoCreateDTO, VentaCreateDTO, LineaVentaCreateDTO
+
+    cajero = cajero_se.crear_cajero(CajeroCreateDTO(nombre="CajeroCom", apellido="Test", rut="77777777-7"), db=db_session)
+    garzon = garzon_se.crear_garzon(GarzonCreateDTO(nombre="GarzonCom", apellido="Test", rut="66666666-6", activo=True), db=db_session)
+    metodo = venta_se.crear_metodo_pago(MetodoPagoCreateDTO(nombre="Efectivo Com", permite_vuelto=True), db=db_session)
+    cat = producto_se.crear_categoria(CategoriaCreateDTO(nombre="Cat Com"), db=db_session)
+    prod = producto_se.crear_producto(ProductoCreateDTO(nombre="Prod Com", precio_garzon=200, precio_cliente=1000, categoria_id=cat.id), db=db_session)
+
+    v1_dto = VentaCreateDTO(
+        numero_caja=1,
+        cajero_id=cajero.id,
+        garzon_id=garzon.id,
+        metodo_pago_id=metodo.id,
+        lineas=[LineaVentaCreateDTO(producto_id=prod.id, cantidad=1)],
+    )
+    v1 = venta_se.crear_venta(v1_dto, db=db_session)
+
+    # 1. Al crearse, comision_pagada es False
+    pendientes = venta_se.listar_ventas(garzon_id=garzon.id, comision_pagada=False, db=db_session)
+    pagadas = venta_se.listar_ventas(garzon_id=garzon.id, comision_pagada=True, db=db_session)
+    assert len(pendientes) == 1
+    assert len(pagadas) == 0
+
+    # 2. Pagar comisión
+    venta_se.pagar_comision_garzon(garzon.id, db=db_session)
+
+    pendientes_post = venta_se.listar_ventas(garzon_id=garzon.id, comision_pagada=False, db=db_session)
+    pagadas_post = venta_se.listar_ventas(garzon_id=garzon.id, comision_pagada=True, db=db_session)
+    assert len(pendientes_post) == 0
+    assert len(pagadas_post) == 1
+    assert pagadas_post[0].id == v1.id
+
+
+def test_reportes_view_init_and_load_data(db_session):
+    from unittest.mock import MagicMock
+    import flet as ft
+    from app.views.reportes_view import ReportesView
+
+    mock_page = MagicMock(spec=ft.Page)
+    mock_page.overlay = []
+    
+    view = ReportesView(mock_page)
+    assert view.segmented_button is not None
+    assert view.dd_garzon_filter is not None
+    assert view.dd_comision_filter is not None
+
+    view.load_data()
+    assert len(view.dd_garzon_filter.options) >= 1
+
+
+
+
 
 
 
