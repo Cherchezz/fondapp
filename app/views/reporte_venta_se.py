@@ -100,6 +100,17 @@ class ReporteVentaView(ft.Container):
             numero_caja=caja_val,
             categoria_id=cat_id_val,
         )
+
+        if self.reporte_cat_actual and self.reporte_cat_actual.items:
+            prods_map = {p.id: p.precio_garzon for p in producto_se.listar_productos()}
+            total_cat_garzon = 0
+            for item in self.reporte_cat_actual.items:
+                p_garzon = prods_map.get(item.producto_id, 0)
+                sub_garzon = p_garzon * item.cantidad
+                item.subtotal = sub_garzon
+                total_cat_garzon += sub_garzon
+            self.reporte_cat_actual.total_general = total_cat_garzon
+
         self.render_tabla_categoria()
 
         # 2. Reporte por Garzón
@@ -108,6 +119,40 @@ class ReporteVentaView(ft.Container):
             fecha_fin=self.dt_fin,
             numero_caja=caja_val,
         )
+
+        if self.reporte_garzon_actual and self.reporte_garzon_actual.items:
+            ventas = venta_se.listar_ventas(solo_activas=True)
+            garzon_totals = {}
+            dt_ini = self.dt_inicio.replace(tzinfo=None) if self.dt_inicio and getattr(self.dt_inicio, "tzinfo", None) else self.dt_inicio
+            dt_end = self.dt_fin.replace(tzinfo=None) if self.dt_fin and getattr(self.dt_fin, "tzinfo", None) else self.dt_fin
+
+            for v in ventas:
+                if getattr(v, "anulada", False):
+                    continue
+                v_created = getattr(v, "created_at", None)
+                if v_created:
+                    v_created_naive = v_created.replace(tzinfo=None) if getattr(v_created, "tzinfo", None) else v_created
+                    if dt_ini and v_created_naive < dt_ini:
+                        continue
+                    if dt_end and v_created_naive > dt_end:
+                        continue
+
+                if caja_val is not None and getattr(v, "numero_caja", None) != caja_val:
+                    continue
+
+                gid = getattr(v, "garzon_id", None) or (v.garzon.id if hasattr(v, "garzon") and v.garzon else None)
+                if gid not in garzon_totals:
+                    garzon_totals[gid] = 0
+                for lv in getattr(v, "lineas_venta", []):
+                    garzon_totals[gid] += lv.precio_garzon * lv.cantidad
+
+            total_garzon_gen = 0
+            for item in self.reporte_garzon_actual.items:
+                tot_p_garzon = garzon_totals.get(item.garzon_id, 0)
+                item.total_precio_garzon = tot_p_garzon
+                total_garzon_gen += tot_p_garzon
+            self.reporte_garzon_actual.total_general = total_garzon_gen
+
         self.render_tabla_garzon()
 
         if self.app_page:
