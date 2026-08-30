@@ -577,10 +577,12 @@ class PosView(ft.Container):
         cart_rows = []
         tot_cliente = 0
         tot_garzon = 0
+        tot_articulos = 0
 
         for pid, item in self.carrito.items():
             prod = item["producto"]
             cant = item["cantidad"]
+            tot_articulos += cant
 
             sub_cliente = prod.precio_cliente * cant
             sub_garzon = (prod.precio_cliente - prod.precio_garzon) * cant
@@ -632,6 +634,8 @@ class PosView(ft.Container):
             )
 
         self.table_cart.rows = cart_rows
+        if getattr(self, "lbl_cart_count_text", None):
+            self.lbl_cart_count_text.value = str(tot_articulos)
 
         if getattr(self, "auto_propina_10", False):
             if self.carrito:
@@ -995,6 +999,34 @@ class PosView(ft.Container):
             expand=True,
         )
 
+        self.cart_listview = ft.ListView(
+            controls=[self.table_cart],
+            expand=True,
+            auto_scroll=True,
+        )
+
+        self.lbl_cart_count_text = ft.Text(
+            "0",
+            size=11,
+            weight=ft.FontWeight.BOLD,
+            color=ft.Colors.AMBER_300,
+        )
+
+        self.badge_cart_count = ft.Container(
+            content=ft.Row(
+                controls=[
+                    ft.Icon(ft.Icons.SHOPPING_CART, color=ft.Colors.AMBER_400, size=16),
+                    self.lbl_cart_count_text,
+                ],
+                spacing=4,
+            ),
+            padding=ft.Padding.symmetric(horizontal=8, vertical=3),
+            border_radius=12,
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+            border=ft.Border.all(1, ft.Colors.AMBER_400),
+            tooltip="Cantidad de artículos en el detalle",
+        )
+
         self.tf_propina = ft.TextField(
             label="Propina",
             value="0",
@@ -1141,10 +1173,16 @@ class PosView(ft.Container):
                 controls=[
                     ft.Row(
                         controls=[
-                            ft.Text(
-                                "Detalle de la Venta",
-                                size=16,
-                                weight=ft.FontWeight.BOLD,
+                            ft.Row(
+                                controls=[
+                                    ft.Text(
+                                        "Detalle de la Venta",
+                                        size=16,
+                                        weight=ft.FontWeight.BOLD,
+                                    ),
+                                    self.badge_cart_count,
+                                ],
+                                spacing=6,
                             ),
                             ft.IconButton(
                                 icon=ft.Icons.DELETE_SWEEP,
@@ -1157,7 +1195,7 @@ class PosView(ft.Container):
                     ),
                     ft.Container(
                         expand=True,
-                        content=ft.ListView(controls=[self.table_cart], expand=True),
+                        content=self.cart_listview,
                     ),
                     row_propina,
                     ft.Divider(),
