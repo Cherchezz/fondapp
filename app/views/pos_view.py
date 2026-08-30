@@ -564,7 +564,14 @@ class PosView(ft.Container):
             if self.carrito[producto_id]["cantidad"] <= 0:
                 del self.carrito[producto_id]
         self.update_cart_ui()
-        self.app_page.update()
+    def vaciar_carrito(self, e=None):
+        self.carrito.clear()
+        self.auto_propina_10 = False
+        self.tf_propina.value = "0"
+        self.tf_monto_recibido.value = ""
+        self.update_cart_ui()
+        if hasattr(self, "app_page") and self.app_page:
+            self.app_page.update()
 
     def update_cart_ui(self):
         cart_rows = []
@@ -1132,10 +1139,21 @@ class PosView(ft.Container):
             content=ft.Column(
                 expand=True,
                 controls=[
-                    ft.Text(
-                        "Detalle de la Venta",
-                        size=16,
-                        weight=ft.FontWeight.BOLD,
+                    ft.Row(
+                        controls=[
+                            ft.Text(
+                                "Detalle de la Venta",
+                                size=16,
+                                weight=ft.FontWeight.BOLD,
+                            ),
+                            ft.IconButton(
+                                icon=ft.Icons.DELETE_SWEEP,
+                                icon_color=ft.Colors.RED_400,
+                                tooltip="Vaciar Detalle de Venta",
+                                on_click=self.vaciar_carrito,
+                            ),
+                        ],
+                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                     ),
                     ft.Container(
                         expand=True,
