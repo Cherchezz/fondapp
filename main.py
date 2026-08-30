@@ -12,8 +12,8 @@ from app.views.setting_view import SettingView
 def main(page: ft.Page):
     page.title = "FondaApp - Sistema POS y Gestión de Comisiones"
     page.theme_mode = ft.ThemeMode.SYSTEM
-    page.padding = 10
-    page.spacing = 10
+    page.padding = 4
+    page.spacing = 4
 
     # Inicializar Base de Datos y Datos Semilla
     #init_db_and_seed()
@@ -52,7 +52,7 @@ def main(page: ft.Page):
     nav_rail = ft.NavigationRail(
         selected_index=0,
         label_type=ft.NavigationRailLabelType.ALL,
-        min_width=100,
+        min_width=75,
         extended=False,
         on_change=on_nav_change,
         destinations=[

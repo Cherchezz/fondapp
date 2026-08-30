@@ -415,14 +415,14 @@ class PosView(ft.Container):
         if prod.imagen_producto:
             img_widget = ft.Image(
                 src=prod.imagen_producto,
-                width=150,
-                height=90,
+                width=120,
+                height=55,
                 fit="cover",
-                border_radius=6,
+                border_radius=4,
             )
         else:
             img_widget = ft.Icon(
-                ft.Icons.RESTAURANT_MENU, size=40, color=ft.Colors.AMBER_400
+                ft.Icons.RESTAURANT_MENU, size=24, color=ft.Colors.AMBER_400
             )
 
         return ft.GestureDetector(
@@ -430,8 +430,8 @@ class PosView(ft.Container):
             on_secondary_tap=lambda e, p=prod: self.modify_qty(p.id, -1),
             content=ft.Card(
                 content=ft.Container(
-                    padding=12,
-                    width=180,
+                    padding=4,
+                    width=135,
                     tooltip="Clic Izquierdo: +1 | Clic Derecho: -1",
                     content=ft.Column(
                         controls=[
@@ -439,14 +439,14 @@ class PosView(ft.Container):
                             ft.Text(
                                 prod.nombre,
                                 weight=ft.FontWeight.BOLD,
-                                size=14,
+                                size=11,
                                 max_lines=2,
                                 overflow=ft.TextOverflow.ELLIPSIS,
                                 text_align=ft.TextAlign.CENTER,
                             ),
                             ft.Text(
                                 f"${prod.precio_cliente:,}".replace(",", "."),
-                                size=16,
+                                size=12,
                                 color=ft.Colors.GREEN_400,
                                 weight=ft.FontWeight.BOLD,
                             ),
@@ -456,12 +456,14 @@ class PosView(ft.Container):
                                 style=ft.ButtonStyle(
                                     color=ft.Colors.WHITE,
                                     bgcolor=ft.Colors.GREEN_700,
+                                    padding=ft.Padding.symmetric(horizontal=6, vertical=2),
                                 ),
+                                height=26,
                                 on_click=lambda e, p=prod: self.add_to_cart(p),
                             ),
                         ],
                         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=6,
+                        spacing=2,
                     ),
                 )
             ),
@@ -556,6 +558,11 @@ class PosView(ft.Container):
         else:
             self.carrito[pid] = {"producto": producto, "cantidad": 1}
         self.update_cart_ui()
+        if getattr(self, "cart_listview", None):
+            try:
+                self.cart_listview.scroll_to(offset=-1, duration=100)
+            except Exception:
+                pass
         self.app_page.update()
 
     def modify_qty(self, producto_id, delta):
@@ -577,10 +584,12 @@ class PosView(ft.Container):
         cart_rows = []
         tot_cliente = 0
         tot_garzon = 0
+        tot_articulos = 0
 
         for pid, item in self.carrito.items():
             prod = item["producto"]
             cant = item["cantidad"]
+            tot_articulos += cant
 
             sub_cliente = prod.precio_cliente * cant
             sub_garzon = (prod.precio_cliente - prod.precio_garzon) * cant
@@ -632,6 +641,14 @@ class PosView(ft.Container):
             )
 
         self.table_cart.rows = cart_rows
+        if getattr(self, "lbl_cart_count_text", None):
+            self.lbl_cart_count_text.value = str(tot_articulos)
+
+        if getattr(self, "cart_listview", None):
+            try:
+                self.cart_listview.scroll_to(offset=-1, duration=100)
+            except Exception:
+                pass
 
         if getattr(self, "auto_propina_10", False):
             if self.carrito:
@@ -677,6 +694,7 @@ class PosView(ft.Container):
                 ft.ElevatedButton(
                     m.nombre,
                     icon=ft.Icons.CHECK if is_selected else None,
+                    height=30,
                     style=ft.ButtonStyle(
                         color=ft.Colors.WHITE,
                         bgcolor=ft.Colors.GREEN_600
@@ -932,74 +950,108 @@ class PosView(ft.Container):
             "Caja N° ...",
             weight=ft.FontWeight.BOLD,
             color=ft.Colors.ORANGE_300,
-            size=14,
+            size=12,
         )
 
         self.btn_cajero_status = ft.ElevatedButton(
             "Seleccionar Cajero",
             icon=ft.Icons.ACCOUNT_CIRCLE,
+            height=32,
             style=ft.ButtonStyle(color=ft.Colors.WHITE, bgcolor=ft.Colors.BLUE_700),
             on_click=self.mostrar_modal_login_cajero,
         )
 
         self.btn_garzon_select = ft.ElevatedButton(
-            "Seleccionar Garzón (F2 / Click)",
+            "Seleccionar Garzón (F2)",
             icon=ft.Icons.PERSON_SEARCH,
+            height=32,
             style=ft.ButtonStyle(color=ft.Colors.WHITE, bgcolor=ft.Colors.DEEP_ORANGE_600),
             on_click=self.abrir_modal_garzon,
         )
 
         header_container = ft.Container(
-            padding=10,
+            padding=6,
             bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
-            border_radius=8,
+            border_radius=6,
             content=ft.Row(
                 controls=[
                     ft.Icon(
                         ft.Icons.POINT_OF_SALE,
                         color=ft.Colors.DEEP_ORANGE_400,
-                        size=28,
+                        size=22,
                     ),
                     self.badge_caja,
                     ft.Container(expand=True),
                     self.btn_cajero_status,
                     self.btn_garzon_select,
                 ],
-                spacing=12,
+                spacing=8,
             ),
         )
 
         # Categorías y Grilla de Productos
-        self.row_categories = ft.Row(wrap=True, spacing=8)
-        self.catalog_listview = ft.ListView(expand=True, spacing=10)
+        self.row_categories = ft.Row(wrap=True, spacing=4)
+        self.catalog_listview = ft.ListView(expand=True, spacing=6)
 
         catalog_container = ft.Column(
             expand=True,
             controls=[
                 self.row_categories,
-                ft.Divider(height=10),
+                ft.Divider(height=6),
                 ft.Container(
                     expand=True,
                     content=self.catalog_listview,
                 ),
             ],
+            spacing=4,
         )
 
         # Panel del Carrito de Venta
         self.table_cart = ft.DataTable(
             columns=[
-                ft.DataColumn(ft.Text("Producto")),
-                ft.DataColumn(ft.Text("Cant.")),
-                ft.DataColumn(ft.Text("Subtotal")),
+                ft.DataColumn(ft.Text("Producto", size=11)),
+                ft.DataColumn(ft.Text("Cant.", size=11)),
+                ft.DataColumn(ft.Text("Subtotal", size=11)),
             ],
             expand=True,
+            column_spacing=12,
+        )
+
+        self.cart_listview = ft.ListView(
+            controls=[self.table_cart],
+            expand=True,
+            auto_scroll=True,
+        )
+
+        self.lbl_cart_count_text = ft.Text(
+            "0",
+            size=11,
+            weight=ft.FontWeight.BOLD,
+            color=ft.Colors.AMBER_300,
+        )
+
+        self.badge_cart_count = ft.Container(
+            content=ft.Row(
+                controls=[
+                    ft.Icon(ft.Icons.SHOPPING_CART, color=ft.Colors.AMBER_400, size=16),
+                    self.lbl_cart_count_text,
+                ],
+                spacing=4,
+            ),
+            padding=ft.Padding.symmetric(horizontal=8, vertical=3),
+            border_radius=12,
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+            border=ft.Border.all(1, ft.Colors.AMBER_400),
+            tooltip="Cantidad de artículos en el detalle",
         )
 
         self.tf_propina = ft.TextField(
             label="Propina",
             value="0",
             keyboard_type=ft.KeyboardType.NUMBER,
-            width=130,
+            width=100,
+            height=32,
+            content_padding=6,
             text_align=ft.TextAlign.RIGHT,
             prefix=ft.Text("$ "),
             on_change=self.on_propina_changed,
@@ -1008,6 +1060,7 @@ class PosView(ft.Container):
         self.btn_propina_10 = ft.ElevatedButton(
             "+ 10%",
             icon=ft.Icons.PERCENT,
+            height=32,
             style=ft.ButtonStyle(color=ft.Colors.WHITE, bgcolor=ft.Colors.AMBER_800),
             on_click=self.calcular_propina_10,
         )
@@ -1021,13 +1074,15 @@ class PosView(ft.Container):
         )
 
         self.metodo_pago_seleccionado_id = None
-        self.row_metodos_pago = ft.Row(wrap=True, spacing=8)
+        self.row_metodos_pago = ft.Row(wrap=True, spacing=4)
 
         self.tf_monto_recibido = ft.TextField(
             label="Paga con",
             value="",
             keyboard_type=ft.KeyboardType.NUMBER,
             expand=True,
+            height=32,
+            content_padding=6,
             text_align=ft.TextAlign.RIGHT,
             prefix=ft.Text("$ "),
             on_change=self.on_monto_recibido_changed,
@@ -1035,7 +1090,7 @@ class PosView(ft.Container):
 
         self.lbl_vuelto = ft.Text(
             "$0",
-            size=28,
+            size=16,
             weight=ft.FontWeight.BOLD,
             color=ft.Colors.GREEN_400,
         )
@@ -1045,9 +1100,9 @@ class PosView(ft.Container):
                 on_tap=lambda e, v=value: self.modify_preset_bill(v, is_add=True),
                 on_secondary_tap=lambda e, v=value: self.modify_preset_bill(v, is_add=False),
                 content=ft.Container(
-                    content=ft.Text(label, size=12, weight=ft.FontWeight.BOLD),
-                    padding=ft.Padding.symmetric(horizontal=10, vertical=6),
-                    border_radius=6,
+                    content=ft.Text(label, size=10, weight=ft.FontWeight.BOLD),
+                    padding=ft.Padding.symmetric(horizontal=6, vertical=3),
+                    border_radius=4,
                     border=ft.Border.all(1, ft.Colors.BLUE_400),
                     bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
                 ),
@@ -1055,6 +1110,7 @@ class PosView(ft.Container):
 
         self.btn_exacto = ft.ElevatedButton(
             "Exacto",
+            height=32,
             style=ft.ButtonStyle(color=ft.Colors.WHITE, bgcolor=ft.Colors.BLUE_700),
             on_click=lambda e: self.modify_preset_bill("exacto"),
         )
@@ -1066,13 +1122,13 @@ class PosView(ft.Container):
                         self.btn_exacto,
                         self.tf_monto_recibido,
                     ],
-                    spacing=8,
+                    spacing=6,
                 ),
                 ft.Row(
                     controls=[
                         ft.Text(
-                            "Billetes (Clic izq: sumar | Clic der: restar):",
-                            size=11,
+                            "Billetes (Izq: + | Der: -):",
+                            size=10,
                             color=ft.Colors.GREY_400,
                         )
                     ]
@@ -1086,43 +1142,43 @@ class PosView(ft.Container):
                         create_bill_chip("$20.000", 20000),
                     ],
                     wrap=True,
-                    spacing=6,
+                    spacing=4,
                 ),
                 ft.Container(
-                    padding=ft.Padding.symmetric(horizontal=12, vertical=8),
-                    border_radius=8,
+                    padding=ft.Padding.symmetric(horizontal=8, vertical=4),
+                    border_radius=6,
                     bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
                     border=ft.Border.all(1, ft.Colors.GREEN_600),
                     content=ft.Row(
                         controls=[
-                            ft.Text("Vuelto a entregar:", size=14, weight=ft.FontWeight.BOLD),
+                            ft.Text("Vuelto a entregar:", size=12, weight=ft.FontWeight.BOLD),
                             self.lbl_vuelto,
                         ],
                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                     ),
                 ),
             ],
-            spacing=6,
+            spacing=4,
             visible=False,
         )
 
         self.lbl_total_cliente = ft.Text(
-            "$0", size=32, weight=ft.FontWeight.BOLD, color=ft.Colors.GREEN_400
+            "$0", size=20, weight=ft.FontWeight.BOLD, color=ft.Colors.GREEN_400
         )
         self.lbl_total_garzon = ft.Text(
-            "$0", size=16, weight=ft.FontWeight.BOLD, color=ft.Colors.AMBER_400
+            "$0", size=13, weight=ft.FontWeight.BOLD, color=ft.Colors.AMBER_400
         )
 
         container_total_cliente = ft.Container(
-            padding=ft.Padding.symmetric(horizontal=12, vertical=8),
-            border_radius=8,
+            padding=ft.Padding.symmetric(horizontal=8, vertical=6),
+            border_radius=6,
             bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
             border=ft.Border.all(1, ft.Colors.GREEN_600),
             content=ft.Row(
                 controls=[
                     ft.Text(
-                        "Total Cliente:",
-                        size=16,
+                        "Total a Pagar:",
+                        size=13,
                         weight=ft.FontWeight.BOLD,
                     ),
                     self.lbl_total_cliente,
@@ -1131,20 +1187,38 @@ class PosView(ft.Container):
             ),
         )
 
+        btn_procesar_venta = ft.ElevatedButton(
+            "Procesar Venta",
+            icon=ft.Icons.CHECK_CIRCLE_OUTLINE,
+            expand=True,
+            style=ft.ButtonStyle(
+                color=ft.Colors.WHITE, bgcolor=ft.Colors.GREEN_600
+            ),
+            height=40,
+            on_click=self.procesar_venta,
+        )
+
         cart_panel = ft.Container(
-            width=380,
-            padding=12,
+            width=330,
+            padding=6,
             bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
-            border_radius=8,
+            border_radius=6,
             content=ft.Column(
                 expand=True,
+                scroll=ft.ScrollMode.AUTO,
                 controls=[
                     ft.Row(
                         controls=[
-                            ft.Text(
-                                "Detalle de la Venta",
-                                size=16,
-                                weight=ft.FontWeight.BOLD,
+                            ft.Row(
+                                controls=[
+                                    ft.Text(
+                                        "Detalle de la Venta",
+                                        size=14,
+                                        weight=ft.FontWeight.BOLD,
+                                    ),
+                                    self.badge_cart_count,
+                                ],
+                                spacing=6,
                             ),
                             ft.IconButton(
                                 icon=ft.Icons.DELETE_SWEEP,
@@ -1156,38 +1230,29 @@ class PosView(ft.Container):
                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                     ),
                     ft.Container(
-                        expand=True,
-                        content=ft.ListView(controls=[self.table_cart], expand=True),
+                        height=240,
+                        content=self.cart_listview,
                     ),
                     row_propina,
-                    ft.Divider(),
+                    ft.Divider(height=4),
                     container_total_cliente,
-                    ft.Divider(),
+                    ft.Divider(height=4),
                     ft.Column(
                         controls=[
-                            ft.Text("Método de Pago:", size=13, weight=ft.FontWeight.BOLD),
+                            ft.Text("Método de Pago:", size=12, weight=ft.FontWeight.BOLD),
                             self.row_metodos_pago,
                         ],
-                        spacing=6,
+                        spacing=3,
                     ),
                     self.container_vuelto,
                     ft.Row(
                         controls=[
-                            ft.ElevatedButton(
-                                "Procesar Venta",
-                                icon=ft.Icons.RECEIPT,
-                                style=ft.ButtonStyle(
-                                    color=ft.Colors.WHITE, bgcolor=ft.Colors.GREEN_600
-                                ),
-                                height=48,
-                                on_click=self.procesar_venta,
-                            ),
+                            btn_procesar_venta,
                         ],
                         alignment=ft.MainAxisAlignment.CENTER,
                     ),
-                    ft.Container(height=35),
                 ],
-                spacing=10,
+                spacing=4,
             ),
         )
 
@@ -1196,11 +1261,13 @@ class PosView(ft.Container):
             label="Buscar Cajero por Nombre o ID...",
             prefix_icon=ft.Icons.SEARCH,
             autofocus=True,
+            height=38,
+            content_padding=8,
             on_change=self.filtrar_cajeros,
             on_submit=self.submit_search_cajero,
         )
 
-        self.grid_cajeros = ft.Row(wrap=True, spacing=10)
+        self.grid_cajeros = ft.Row(wrap=True, spacing=8)
 
         self.dlg_cajero = ft.AlertDialog(
             modal=True,
@@ -1210,6 +1277,7 @@ class PosView(ft.Container):
                     ft.Text(
                         "Selección de Cajero",
                         weight=ft.FontWeight.BOLD,
+                        size=15,
                     ),
                     ft.Container(expand=True),
                     ft.IconButton(
@@ -1219,19 +1287,19 @@ class PosView(ft.Container):
                 ]
             ),
             content=ft.Container(
-                width=980,
-                height=600,
-                padding=12,
+                width=780,
+                height=430,
+                padding=8,
                 content=ft.Column(
                     controls=[
                         self.tf_search_cajero,
-                        ft.Divider(),
+                        ft.Divider(height=4),
                         ft.Container(
                             expand=True,
                             content=ft.ListView(controls=[self.grid_cajeros]),
                         ),
                     ],
-                    spacing=12,
+                    spacing=8,
                 ),
             ),
             actions=[
@@ -1248,11 +1316,13 @@ class PosView(ft.Container):
             label="Buscar Garzón por Nombre o ID...",
             prefix_icon=ft.Icons.SEARCH,
             autofocus=True,
+            height=38,
+            content_padding=8,
             on_change=self.filtrar_garzones,
             on_submit=self.submit_search_garzon,
         )
 
-        self.grid_garzones = ft.Row(wrap=True, spacing=10)
+        self.grid_garzones = ft.Row(wrap=True, spacing=8)
 
         self.dlg_garzon = ft.AlertDialog(
             modal=True,
@@ -1262,6 +1332,7 @@ class PosView(ft.Container):
                     ft.Text(
                         "Selección Rápida de Garzón",
                         weight=ft.FontWeight.BOLD,
+                        size=15,
                     ),
                     ft.Container(expand=True),
                     ft.IconButton(
@@ -1271,19 +1342,19 @@ class PosView(ft.Container):
                 ]
             ),
             content=ft.Container(
-                width=980,
-                height=600,
-                padding=12,
+                width=780,
+                height=430,
+                padding=8,
                 content=ft.Column(
                     controls=[
                         self.tf_search_garzon,
-                        ft.Divider(),
+                        ft.Divider(height=4),
                         ft.Container(
                             expand=True,
                             content=ft.ListView(controls=[self.grid_garzones]),
                         ),
                     ],
-                    spacing=12,
+                    spacing=8,
                 ),
             ),
             actions=[

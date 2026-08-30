@@ -409,15 +409,16 @@ class PersonalView(ft.Container):
 
         self.content = ft.Column(
             expand=True,
+            scroll=ft.ScrollMode.AUTO,
             controls=[
                 ft.Container(
-                    padding=10,
+                    padding=6,
                     bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
-                    border_radius=8,
+                    border_radius=6,
                     content=ft.Row(
                         controls=[
-                            ft.Icon(ft.Icons.PEOPLE_ALT, color=ft.Colors.DEEP_ORANGE_400, size=28),
-                            ft.Text("Administración de Personal", size=20, weight=ft.FontWeight.BOLD),
+                            ft.Icon(ft.Icons.PEOPLE_ALT, color=ft.Colors.DEEP_ORANGE_400, size=22),
+                            ft.Text("Administración de Personal", size=16, weight=ft.FontWeight.BOLD),
                             ft.Container(expand=True),
                             self.segmented_button,
                         ]
@@ -425,6 +426,7 @@ class PersonalView(ft.Container):
                 ),
                 self.subview_container,
             ],
+            spacing=6,
         )
 
     def on_subtab_changed(self, e):

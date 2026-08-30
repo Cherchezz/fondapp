@@ -537,25 +537,25 @@ class ProductosView(ft.Container):
         )
 
         header_container = ft.Container(
-            padding=14,
+            padding=8,
             bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
-            border_radius=12,
+            border_radius=8,
             content=ft.Column(
                 controls=[
                     ft.Row(
                         controls=[
-                            ft.Icon(ft.Icons.INVENTORY_2_ROUNDED, color=ft.Colors.DEEP_ORANGE_400, size=30),
+                            ft.Icon(ft.Icons.INVENTORY_2_ROUNDED, color=ft.Colors.DEEP_ORANGE_400, size=22),
                             ft.Column(
                                 controls=[
-                                    ft.Text("Catálogo de Productos y Categorías", size=20, weight=ft.FontWeight.BOLD),
-                                    ft.Text("Gestión integral CRUD de productos, categorías y comisiones", size=12, color=ft.Colors.GREY_400),
+                                    ft.Text("Catálogo de Productos y Categorías", size=16, weight=ft.FontWeight.BOLD),
+                                    ft.Text("Gestión integral CRUD de productos, categorías y comisiones", size=11, color=ft.Colors.GREY_400),
                                 ],
-                                spacing=2,
+                                spacing=1,
                             ),
                         ]
                     ),
-                    ft.Divider(height=10, color=ft.Colors.TRANSPARENT),
-                    ft.Row(controls=[card_kpi_prods, card_kpi_cats], spacing=12),
+                    ft.Divider(height=6, color=ft.Colors.TRANSPARENT),
+                    ft.Row(controls=[card_kpi_prods, card_kpi_cats], spacing=10),
                 ]
             ),
         )
@@ -565,15 +565,15 @@ class ProductosView(ft.Container):
             hint_text="Buscar producto por nombre...",
             prefix_icon=ft.Icons.SEARCH,
             width=280,
-            height=42,
-            content_padding=10,
+            height=36,
+            content_padding=6,
             on_change=lambda e: self.refresh_productos(),
         )
         self.dd_filter_categoria = ft.Dropdown(
             label="Categoría",
             width=220,
-            height=42,
-            content_padding=10,
+            height=36,
+            content_padding=6,
             on_select=lambda e: self.refresh_productos(),
         )
 
@@ -828,6 +828,7 @@ class ProductosView(ft.Container):
         # Main Layout
         self.content = ft.Column(
             expand=True,
+            scroll=ft.ScrollMode.AUTO,
             controls=[
                 header_container,
                 ft.Row(
@@ -838,7 +839,7 @@ class ProductosView(ft.Container):
                 ),
                 self.subview_container,
             ],
-            spacing=14,
+            spacing=8,
         )
 
     def on_tab_changed(self, e):

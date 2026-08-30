@@ -168,12 +168,13 @@ class ReporteVentaView(ft.Container):
             rows.append(
                 ft.DataRow(
                     cells=[
-                        ft.DataCell(ft.Text(f"{item.cantidad}x", weight=ft.FontWeight.BOLD)),
-                        ft.DataCell(ft.Text(item.producto_nombre, weight=ft.FontWeight.W_500)),
-                        ft.DataCell(ft.Text(item.categoria_nombre, color=ft.Colors.ORANGE_300)),
+                        ft.DataCell(ft.Text(f"{item.cantidad}x", size=11, weight=ft.FontWeight.BOLD)),
+                        ft.DataCell(ft.Text(item.producto_nombre, size=11, weight=ft.FontWeight.W_500)),
+                        ft.DataCell(ft.Text(item.categoria_nombre, size=11, color=ft.Colors.ORANGE_300)),
                         ft.DataCell(
                             ft.Text(
                                 f"${item.subtotal:,}".replace(",", "."),
+                                size=11,
                                 color=ft.Colors.GREEN_400,
                                 weight=ft.FontWeight.BOLD,
                             )
@@ -196,11 +197,12 @@ class ReporteVentaView(ft.Container):
             rows.append(
                 ft.DataRow(
                     cells=[
-                        ft.DataCell(ft.Text(item.garzon_nombre, weight=ft.FontWeight.W_500)),
-                        ft.DataCell(ft.Text(str(item.cantidad_productos), weight=ft.FontWeight.BOLD)),
+                        ft.DataCell(ft.Text(item.garzon_nombre, size=11, weight=ft.FontWeight.W_500)),
+                        ft.DataCell(ft.Text(str(item.cantidad_productos), size=11, weight=ft.FontWeight.BOLD)),
                         ft.DataCell(
                             ft.Text(
                                 f"${item.total_precio_garzon:,}".replace(",", "."),
+                                size=11,
                                 color=ft.Colors.GREEN_400,
                                 weight=ft.FontWeight.BOLD,
                             )
@@ -445,7 +447,9 @@ class ReporteVentaView(ft.Container):
         self.dd_rango_fecha = ft.Dropdown(
             label="Rango Fecha",
             value="custom",
-            width=160,
+            width=150,
+            height=36,
+            content_padding=6,
             options=[
                 ft.dropdown.Option("custom", "Personalizado"),
                 ft.dropdown.Option("hoy", "Hoy"),
@@ -456,43 +460,47 @@ class ReporteVentaView(ft.Container):
             on_select=self.on_preset_fecha_changed,
         )
 
-        self.lbl_fecha_inicio = ft.Text(f"Desde: {self.dt_inicio.strftime('%Y-%m-%d')}")
+        self.lbl_fecha_inicio = ft.Text(f"Desde: {self.dt_inicio.strftime('%Y-%m-%d')}", size=11)
         self.btn_fecha_inicio = ft.OutlinedButton(
             content=ft.Row(
-                controls=[ft.Icon(ft.Icons.CALENDAR_MONTH, size=18), self.lbl_fecha_inicio],
-                spacing=6,
+                controls=[ft.Icon(ft.Icons.CALENDAR_MONTH, size=16), self.lbl_fecha_inicio],
+                spacing=4,
                 tight=True,
             ),
+            height=32,
             on_click=self.abrir_picker_inicio,
         )
 
-        self.lbl_hora_inicio = ft.Text(f"Hora: {self.dt_inicio.strftime('%H:%M')}")
+        self.lbl_hora_inicio = ft.Text(f"Hora: {self.dt_inicio.strftime('%H:%M')}", size=11)
         self.btn_hora_inicio = ft.OutlinedButton(
             content=ft.Row(
-                controls=[ft.Icon(ft.Icons.ACCESS_TIME, size=18), self.lbl_hora_inicio],
-                spacing=6,
+                controls=[ft.Icon(ft.Icons.ACCESS_TIME, size=16), self.lbl_hora_inicio],
+                spacing=4,
                 tight=True,
             ),
+            height=32,
             on_click=self.abrir_time_picker_inicio,
         )
 
-        self.lbl_fecha_fin = ft.Text(f"Hasta: {self.dt_fin.strftime('%Y-%m-%d')}")
+        self.lbl_fecha_fin = ft.Text(f"Hasta: {self.dt_fin.strftime('%Y-%m-%d')}", size=11)
         self.btn_fecha_fin = ft.OutlinedButton(
             content=ft.Row(
-                controls=[ft.Icon(ft.Icons.CALENDAR_MONTH, size=18), self.lbl_fecha_fin],
-                spacing=6,
+                controls=[ft.Icon(ft.Icons.CALENDAR_MONTH, size=16), self.lbl_fecha_fin],
+                spacing=4,
                 tight=True,
             ),
+            height=32,
             on_click=self.abrir_picker_fin,
         )
 
-        self.lbl_hora_fin = ft.Text(f"Hora: {self.dt_fin.strftime('%H:%M')}")
+        self.lbl_hora_fin = ft.Text(f"Hora: {self.dt_fin.strftime('%H:%M')}", size=11)
         self.btn_hora_fin = ft.OutlinedButton(
             content=ft.Row(
-                controls=[ft.Icon(ft.Icons.ACCESS_TIME, size=18), self.lbl_hora_fin],
-                spacing=6,
+                controls=[ft.Icon(ft.Icons.ACCESS_TIME, size=16), self.lbl_hora_fin],
+                spacing=4,
                 tight=True,
             ),
+            height=32,
             on_click=self.abrir_time_picker_fin,
         )
 
@@ -500,7 +508,9 @@ class ReporteVentaView(ft.Container):
         self.dd_caja = ft.Dropdown(
             label="Caja",
             value="todas",
-            width=140,
+            width=130,
+            height=36,
+            content_padding=6,
             options=[
                 ft.dropdown.Option("todas", "Todas"),
             ],
@@ -510,7 +520,9 @@ class ReporteVentaView(ft.Container):
         self.dd_categoria = ft.Dropdown(
             label="Categoría",
             value="todas",
-            width=200,
+            width=180,
+            height=36,
+            content_padding=6,
             options=[ft.dropdown.Option("todas", "Todas")],
             on_select=self.generar_reportes,
         )
@@ -518,17 +530,18 @@ class ReporteVentaView(ft.Container):
         btn_consultar = ft.ElevatedButton(
             "Consultar Reportes",
             icon=ft.Icons.REFRESH,
+            height=34,
             style=ft.ButtonStyle(color=ft.Colors.WHITE, bgcolor=ft.Colors.DEEP_ORANGE_600),
             on_click=self.generar_reportes,
         )
 
         filters_bar = ft.Card(
             content=ft.Container(
-                padding=12,
+                padding=6,
                 content=ft.Row(
                     controls=[
-                        ft.Icon(ft.Icons.FILTER_ALT, color=ft.Colors.ORANGE_400),
-                        ft.Text("Filtros:", weight=ft.FontWeight.BOLD),
+                        ft.Icon(ft.Icons.FILTER_ALT, color=ft.Colors.ORANGE_400, size=18),
+                        ft.Text("Filtros:", weight=ft.FontWeight.BOLD, size=12),
                         self.dd_rango_fecha,
                         self.btn_fecha_inicio,
                         self.btn_hora_inicio,
@@ -538,28 +551,32 @@ class ReporteVentaView(ft.Container):
                         self.dd_categoria,
                         btn_consultar,
                     ],
-                    spacing=12,
+                    spacing=6,
                     wrap=True,
                 ),
             )
         )
 
         # Tab 1: Reporte por Categoría
-        self.lbl_tot_cat = ft.Text("$0", size=22, weight=ft.FontWeight.BOLD, color=ft.Colors.GREEN_400)
-        self.lbl_cant_cat = ft.Text("0", size=22, weight=ft.FontWeight.BOLD, color=ft.Colors.BLUE_400)
+        self.lbl_tot_cat = ft.Text("$0", size=18, weight=ft.FontWeight.BOLD, color=ft.Colors.GREEN_400)
+        self.lbl_cant_cat = ft.Text("0", size=18, weight=ft.FontWeight.BOLD, color=ft.Colors.BLUE_400)
 
         self.table_cat = ft.DataTable(
             columns=[
-                ft.DataColumn(ft.Text("Cantidad")),
-                ft.DataColumn(ft.Text("Producto")),
-                ft.DataColumn(ft.Text("Categoría")),
-                ft.DataColumn(ft.Text("Subtotal")),
+                ft.DataColumn(ft.Text("Cantidad", size=11, weight=ft.FontWeight.BOLD)),
+                ft.DataColumn(ft.Text("Producto", size=11, weight=ft.FontWeight.BOLD)),
+                ft.DataColumn(ft.Text("Categoría", size=11, weight=ft.FontWeight.BOLD)),
+                ft.DataColumn(ft.Text("Subtotal", size=11, weight=ft.FontWeight.BOLD)),
             ],
+            column_spacing=12,
+            heading_row_height=32,
+            data_row_min_height=26,
+            data_row_max_height=30,
             expand=True,
         )
 
         tab_cat_content = ft.Container(
-            padding=16,
+            padding=6,
             expand=True,
             content=ft.Column(
                 expand=True,
@@ -568,59 +585,67 @@ class ReporteVentaView(ft.Container):
                         controls=[
                             ft.Card(
                                 content=ft.Container(
-                                    padding=12,
-                                    width=200,
+                                    padding=6,
+                                    width=180,
                                     content=ft.Column(
                                         controls=[
-                                            ft.Text("Total Productos Vendidos", size=12, color=ft.Colors.GREY_400),
+                                            ft.Text("Total Productos Vendidos", size=11, color=ft.Colors.GREY_400),
                                             self.lbl_cant_cat,
-                                        ]
+                                        ],
+                                        spacing=2,
                                     ),
                                 )
                             ),
                             ft.Card(
                                 content=ft.Container(
-                                    padding=12,
-                                    width=220,
+                                    padding=6,
+                                    width=180,
                                     content=ft.Column(
                                         controls=[
-                                            ft.Text("Monto Total Cliente", size=12, color=ft.Colors.GREY_400),
+                                            ft.Text("Monto Total Cliente", size=11, color=ft.Colors.GREY_400),
                                             self.lbl_tot_cat,
-                                        ]
+                                        ],
+                                        spacing=2,
                                     ),
                                 )
                             ),
                             ft.ElevatedButton(
                                 "Imprimir Ticket",
                                 icon=ft.Icons.PRINT,
+                                height=32,
                                 style=ft.ButtonStyle(color=ft.Colors.WHITE, bgcolor=ft.Colors.BLUE_600),
                                 on_click=self.imprimir_cat,
                             ),
                         ],
-                        spacing=16,
+                        spacing=8,
                     ),
-                    ft.Divider(height=10),
-                    ft.Text("Ventas por Producto y Categoría", size=16, weight=ft.FontWeight.BOLD),
+                    ft.Divider(height=6),
+                    ft.Text("Ventas por Producto y Categoría", size=14, weight=ft.FontWeight.BOLD),
                     ft.Container(expand=True, content=ft.ListView(controls=[self.table_cat])),
                 ],
+                spacing=6,
             ),
         )
 
         # Tab 2: Reporte por Garzón
-        self.lbl_tot_garzon = ft.Text("$0", size=22, weight=ft.FontWeight.BOLD, color=ft.Colors.GREEN_400)
-        self.lbl_cant_garzon = ft.Text("0", size=22, weight=ft.FontWeight.BOLD, color=ft.Colors.BLUE_400)
+        self.lbl_tot_garzon = ft.Text("$0", size=18, weight=ft.FontWeight.BOLD, color=ft.Colors.GREEN_400)
+        self.lbl_cant_garzon = ft.Text("0", size=18, weight=ft.FontWeight.BOLD, color=ft.Colors.BLUE_400)
 
         self.table_garzon = ft.DataTable(
             columns=[
-                ft.DataColumn(ft.Text("Garzón")),
-                ft.DataColumn(ft.Text("Cant. Productos Vendidos")),
-                ft.DataColumn(ft.Text("Total")),
+                ft.DataColumn(ft.Text("Garzón", size=11, weight=ft.FontWeight.BOLD)),
+                ft.DataColumn(ft.Text("Cant. Productos Vendidos", size=11, weight=ft.FontWeight.BOLD)),
+                ft.DataColumn(ft.Text("Total", size=11, weight=ft.FontWeight.BOLD)),
             ],
+            column_spacing=12,
+            heading_row_height=32,
+            data_row_min_height=26,
+            data_row_max_height=30,
             expand=True,
         )
 
         tab_garzon_content = ft.Container(
-            padding=16,
+            padding=6,
             expand=True,
             content=ft.Column(
                 expand=True,
@@ -629,41 +654,45 @@ class ReporteVentaView(ft.Container):
                         controls=[
                             ft.Card(
                                 content=ft.Container(
-                                    padding=12,
-                                    width=200,
+                                    padding=6,
+                                    width=180,
                                     content=ft.Column(
                                         controls=[
-                                            ft.Text("Total Productos Vendidos", size=12, color=ft.Colors.GREY_400),
+                                            ft.Text("Total Productos Vendidos", size=11, color=ft.Colors.GREY_400),
                                             self.lbl_cant_garzon,
-                                        ]
+                                        ],
+                                        spacing=2,
                                     ),
                                 )
                             ),
                             ft.Card(
                                 content=ft.Container(
-                                    padding=12,
-                                    width=220,
+                                    padding=6,
+                                    width=180,
                                     content=ft.Column(
                                         controls=[
-                                            ft.Text("Venta Total Garzones", size=12, color=ft.Colors.GREY_400),
+                                            ft.Text("Venta Total Garzones", size=11, color=ft.Colors.GREY_400),
                                             self.lbl_tot_garzon,
-                                        ]
+                                        ],
+                                        spacing=2,
                                     ),
                                 )
                             ),
                             ft.ElevatedButton(
                                 "Imprimir Ticket",
                                 icon=ft.Icons.PRINT,
+                                height=32,
                                 style=ft.ButtonStyle(color=ft.Colors.WHITE, bgcolor=ft.Colors.BLUE_600),
                                 on_click=self.imprimir_garzon,
                             ),
                         ],
-                        spacing=16,
+                        spacing=8,
                     ),
-                    ft.Divider(height=10),
-                    ft.Text("Resumen de Ventas por Garzón", size=16, weight=ft.FontWeight.BOLD),
+                    ft.Divider(height=6),
+                    ft.Text("Resumen de Ventas por Garzón", size=14, weight=ft.FontWeight.BOLD),
                     ft.Container(expand=True, content=ft.ListView(controls=[self.table_garzon])),
                 ],
+                spacing=6,
             ),
         )
 
@@ -694,15 +723,16 @@ class ReporteVentaView(ft.Container):
 
         self.content = ft.Column(
             expand=True,
+            scroll=ft.ScrollMode.AUTO,
             controls=[
                 ft.Container(
-                    padding=10,
+                    padding=6,
                     bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
-                    border_radius=8,
+                    border_radius=6,
                     content=ft.Row(
                         controls=[
-                            ft.Icon(ft.Icons.ANALYTICS, color=ft.Colors.DEEP_ORANGE_400, size=28),
-                            ft.Text("Prueba de Reportes de Ventas", size=20, weight=ft.FontWeight.BOLD),
+                            ft.Icon(ft.Icons.ANALYTICS, color=ft.Colors.DEEP_ORANGE_400, size=22),
+                            ft.Text("Prueba de Reportes de Ventas", size=16, weight=ft.FontWeight.BOLD),
                             ft.Container(expand=True),
                             self.segmented_button,
                         ]
@@ -711,6 +741,7 @@ class ReporteVentaView(ft.Container):
                 filters_bar,
                 self.subview_container,
             ],
+            spacing=6,
         )
 
     def on_subtab_changed(self, e):

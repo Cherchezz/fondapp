@@ -249,13 +249,14 @@ class ReportesView(ft.Container):
 
         self.dlg_detalle.content = ft.Container(
             width=580,
-            height=460,
-            padding=12,
+            height=390,
+            padding=10,
             content=ft.Column(
+                scroll=ft.ScrollMode.AUTO,
                 controls=[
                     ft.Row(
                         controls=[
-                            ft.Text(f"Ticket Garzón N° {venta.id}", weight=ft.FontWeight.BOLD, size=16),
+                            ft.Text(f"Ticket Garzón N° {venta.id}", weight=ft.FontWeight.BOLD, size=15),
                             ft.Text(f"Caja N° {venta.numero_caja}", color=ft.Colors.ORANGE_300, weight=ft.FontWeight.BOLD),
                         ],
                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
@@ -426,6 +427,8 @@ class ReportesView(ft.Container):
                 ft.DataColumn(ft.Text("Pagada")),
                 ft.DataColumn(ft.Text("Liquidación")),
             ],
+            column_spacing=16,
+            horizontal_margin=10,
             expand=True,
         )
 
@@ -438,7 +441,17 @@ class ReportesView(ft.Container):
                     summary_row,
                     ft.Divider(height=20),
                     ft.Text("Resumen por Garzón", size=16, weight=ft.FontWeight.BOLD),
-                    ft.Container(expand=True, content=ft.ListView(controls=[self.table_comisiones])),
+                    ft.Container(
+                        expand=True,
+                        content=ft.ListView(
+                            controls=[
+                                ft.Row(
+                                    scroll=ft.ScrollMode.AUTO,
+                                    controls=[self.table_comisiones],
+                                )
+                            ]
+                        ),
+                    ),
                 ]
             ),
         )
@@ -519,16 +532,18 @@ class ReportesView(ft.Container):
 
         self.table_ventas_garzon = ft.DataTable(
             columns=[
-                ft.DataColumn(ft.Text("N° Venta")),
-                ft.DataColumn(ft.Text("Fecha / Hora")),
-                ft.DataColumn(ft.Text("Garzón")),
-                ft.DataColumn(ft.Text("Cajero")),
-                ft.DataColumn(ft.Text("Total Cliente")),
-                ft.DataColumn(ft.Text("Comisión Garzón")),
-                ft.DataColumn(ft.Text("Estado Comisión")),
-                ft.DataColumn(ft.Text("Estado Venta")),
-                ft.DataColumn(ft.Text("Acciones")),
+                ft.DataColumn(ft.Text("N° Venta", size=12, weight=ft.FontWeight.BOLD)),
+                ft.DataColumn(ft.Text("Fecha / Hora", size=12, weight=ft.FontWeight.BOLD)),
+                ft.DataColumn(ft.Text("Garzón", size=12, weight=ft.FontWeight.BOLD)),
+                ft.DataColumn(ft.Text("Cajero", size=12, weight=ft.FontWeight.BOLD)),
+                ft.DataColumn(ft.Text("Total Cliente", size=12, weight=ft.FontWeight.BOLD)),
+                ft.DataColumn(ft.Text("Comisión Garzón", size=12, weight=ft.FontWeight.BOLD)),
+                ft.DataColumn(ft.Text("Estado Comisión", size=12, weight=ft.FontWeight.BOLD)),
+                ft.DataColumn(ft.Text("Estado Venta", size=12, weight=ft.FontWeight.BOLD)),
+                ft.DataColumn(ft.Text("Acciones", size=12, weight=ft.FontWeight.BOLD)),
             ],
+            column_spacing=14,
+            horizontal_margin=10,
             expand=True,
         )
 
@@ -562,7 +577,17 @@ class ReportesView(ft.Container):
                     det_summary_row,
                     ft.Divider(height=10),
                     ft.Text("Listado de Ventas por Garzón", size=16, weight=ft.FontWeight.BOLD),
-                    ft.Container(expand=True, content=ft.ListView(controls=[self.table_ventas_garzon])),
+                    ft.Container(
+                        expand=True,
+                        content=ft.ListView(
+                            controls=[
+                                ft.Row(
+                                    scroll=ft.ScrollMode.AUTO,
+                                    controls=[self.table_ventas_garzon],
+                                )
+                            ]
+                        ),
+                    ),
                 ],
                 spacing=10,
             ),

@@ -45,9 +45,9 @@ class HistorialVentaView(ft.Container):
             cards.append(
                 ft.Card(
                     content=ft.Container(
-                        padding=12,
-                        width=280,
-                        border_radius=8,
+                        padding=6,
+                        width=230,
+                        border_radius=6,
                         bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
                         content=ft.Column(
                             controls=[
@@ -58,18 +58,20 @@ class HistorialVentaView(ft.Container):
                                                 ft.Icon(
                                                     ft.Icons.RECEIPT_LONG,
                                                     color=ft.Colors.DEEP_ORANGE_400,
+                                                    size=18,
                                                 ),
                                                 ft.Text(
-                                                    f"Comanda Ticket #{v.id}",
+                                                    f"Comanda #{v.id}",
                                                     weight=ft.FontWeight.BOLD,
-                                                    size=14,
+                                                    size=12,
                                                 ),
                                             ],
-                                            spacing=6,
+                                            spacing=4,
                                         ),
                                         ft.IconButton(
                                             icon=ft.Icons.RECEIPT_LONG,
                                             icon_color=ft.Colors.BLUE_400,
+                                            icon_size=18,
                                             tooltip="Ver Detalle",
                                             on_click=lambda e, venta_obj=v: self.mostrar_modal_detalle(
                                                 venta_obj
@@ -80,12 +82,12 @@ class HistorialVentaView(ft.Container):
                                 ),
                                 ft.Text(
                                     f"Garzón: {garzon_nombre}",
-                                    size=12,
+                                    size=11,
                                     color=ft.Colors.GREY_300,
                                 ),
                                 ft.Text(
                                     f"Fecha: {fecha_str}",
-                                    size=11,
+                                    size=10,
                                     color=ft.Colors.GREY_400,
                                 ),
                                 ft.Row(
@@ -94,13 +96,13 @@ class HistorialVentaView(ft.Container):
                                             f"${v.total_cliente:,}".replace(
                                                 ",", "."
                                             ),
-                                            size=16,
+                                            size=14,
                                             weight=ft.FontWeight.BOLD,
                                             color=ft.Colors.GREEN_400,
                                         ),
                                         ft.Text(
                                             metodo_nombre,
-                                            size=11,
+                                            size=10,
                                             color=ft.Colors.GREY_400,
                                         ),
                                     ],
@@ -109,6 +111,7 @@ class HistorialVentaView(ft.Container):
                                 ft.ElevatedButton(
                                     "Reimprimir Comanda",
                                     icon=ft.Icons.PRINT,
+                                    height=28,
                                     style=ft.ButtonStyle(
                                         color=ft.Colors.WHITE,
                                         bgcolor=ft.Colors.BLUE_700,
@@ -118,7 +121,7 @@ class HistorialVentaView(ft.Container):
                                     ),
                                 ),
                             ],
-                            spacing=6,
+                            spacing=4,
                         ),
                     )
                 )
@@ -334,12 +337,12 @@ class HistorialVentaView(ft.Container):
         subtotal_prods = venta.total_cliente - venta.propina
         vuelto_val = getattr(venta, "vuelto", 0)
         recibido_val = getattr(venta, "monto_recibido", 0)
-
         self.dlg_detalle.content = ft.Container(
             width=550,
-            height=420,
-            padding=12,
+            height=380,
+            padding=10,
             content=ft.Column(
+                scroll=ft.ScrollMode.AUTO,
                 controls=[
                     ft.Row(
                         controls=[
@@ -358,21 +361,21 @@ class HistorialVentaView(ft.Container):
                     ft.Divider(),
                     ft.Row(
                         controls=[
-                            ft.Text("Subtotal Productos:"),
-                            ft.Text(f"${subtotal_prods:,}".replace(",", ".")),
+                            ft.Text("Subtotal Productos:", size=12),
+                            ft.Text(f"${subtotal_prods:,}".replace(",", "."), size=12),
                         ],
                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                     ),
                     ft.Row(
                         controls=[
-                            ft.Text("Propina:"),
-                            ft.Text(f"${venta.propina:,}".replace(",", ".")),
+                            ft.Text("Propina:", size=12),
+                            ft.Text(f"${venta.propina:,}".replace(",", "."), size=12),
                         ],
                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                     ),
                     ft.Row(
                         controls=[
-                            ft.Text("TOTAL CLIENTE:", weight=ft.FontWeight.BOLD),
+                            ft.Text("Total Cliente:", size=14, weight=ft.FontWeight.BOLD),
                             ft.Text(
                                 f"${venta.total_cliente:,}".replace(",", "."),
                                 size=16,
@@ -382,15 +385,28 @@ class HistorialVentaView(ft.Container):
                         ],
                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                     ),
+                    ft.Divider(),
                     ft.Row(
                         controls=[
-                            ft.Text(f"Paga con: ${recibido_val:,}".replace(",", "."), size=12, color=ft.Colors.GREY_400),
-                            ft.Text(f"Vuelto: ${vuelto_val:,}".replace(",", "."), size=12, color=ft.Colors.GREEN_300, weight=ft.FontWeight.BOLD),
+                            ft.Text("Monto Recibido:", size=12),
+                            ft.Text(f"${recibido_val:,}".replace(",", "."), size=12),
+                        ],
+                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                    ),
+                    ft.Row(
+                        controls=[
+                            ft.Text("Vuelto Entregado:", size=12, weight=ft.FontWeight.BOLD),
+                            ft.Text(
+                                f"${vuelto_val:,}".replace(",", "."),
+                                size=14,
+                                weight=ft.FontWeight.BOLD,
+                                color=ft.Colors.GREEN_400,
+                            ),
                         ],
                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                     ),
                 ],
-                spacing=8,
+                spacing=4,
             ),
         )
 

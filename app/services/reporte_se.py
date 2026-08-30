@@ -37,7 +37,10 @@ def obtener_reporte_ventas_categoria(
                 Producto.nombre.label("producto_nombre"),
                 Categoria.nombre.label("categoria_nombre"),
                 func.sum(LineaVenta.cantidad).label("cantidad"),
-                func.sum(LineaVenta.subtotal_cliente).label("subtotal"),
+                func.max(LineaVenta.precio_garzon).label("precio_garzon"),
+                func.max(LineaVenta.precio_cliente).label("precio_cliente"),
+                func.sum(LineaVenta.subtotal_garzon).label("subtotal_garzon"),
+                func.sum(LineaVenta.subtotal_cliente).label("subtotal_cliente"),
             )
             .select_from(LineaVenta)
             .join(Venta, LineaVenta.venta_id == Venta.id)
@@ -64,17 +67,26 @@ def obtener_reporte_ventas_categoria(
 
         items: list[ReporteVentaCategoriaItemDTO] = []
         for r in rows:
+            sub_garzon = int(r.subtotal_garzon or 0)
+            sub_cliente = int(r.subtotal_cliente or 0)
+            p_garzon = int(r.precio_garzon or 0)
+            p_cliente = int(r.precio_cliente or 0)
             items.append(
                 ReporteVentaCategoriaItemDTO(
                     producto_id=r.producto_id,
                     producto_nombre=r.producto_nombre,
                     categoria_nombre=r.categoria_nombre,
                     cantidad=int(r.cantidad or 0),
-                    subtotal=int(r.subtotal or 0),
+                    precio_garzon=p_garzon,
+                    precio_cliente=p_cliente,
+                    subtotal_garzon=sub_garzon,
+                    subtotal_cliente=sub_cliente,
+                    subtotal=sub_cliente,
                 )
             )
 
-        total_general = sum(item.subtotal for item in items)
+        total_general = sum(item.subtotal_cliente for item in items)
+        total_garzon_general = sum(item.subtotal_garzon for item in items)
 
         cat_nombre = None
         if categoria_id is not None:
@@ -92,6 +104,7 @@ def obtener_reporte_ventas_categoria(
             categoria_nombre=cat_nombre,
             items=items,
             total_general=total_general,
+            total_garzon_general=total_garzon_general,
         )
 
     if db is not None:
@@ -116,14 +129,16 @@ def obtener_reporte_ventas_garzon(
         f_ini_utc = convertir_a_utc(fecha_inicio)
         f_fin_utc = convertir_a_utc(fecha_fin)
 
-        subtotal_expr = func.sum(LineaVenta.subtotal_garzon)
+        subtotal_garzon_expr = func.sum(LineaVenta.subtotal_garzon)
+        subtotal_cliente_expr = func.sum(LineaVenta.subtotal_cliente)
         stmt = (
             select(
                 Garzon.id.label("garzon_id"),
                 Garzon.nombre.label("garzon_nombre"),
                 Garzon.apellido.label("garzon_apellido"),
                 func.sum(LineaVenta.cantidad).label("cantidad_productos"),
-                subtotal_expr.label("total_precio_garzon"),
+                subtotal_garzon_expr.label("total_precio_garzon"),
+                subtotal_cliente_expr.label("total_precio_cliente"),
             )
             .select_from(LineaVenta)
             .join(Venta, LineaVenta.venta_id == Venta.id)
@@ -142,7 +157,7 @@ def obtener_reporte_ventas_garzon(
             stmt = stmt.where(Venta.garzon_id == garzon_id)
 
         stmt = stmt.group_by(Garzon.id, Garzon.nombre, Garzon.apellido).order_by(
-            subtotal_expr.desc()
+            subtotal_garzon_expr.desc()
         )
 
         rows = s.execute(stmt).all()
@@ -155,11 +170,13 @@ def obtener_reporte_ventas_garzon(
                     garzon_nombre=f"{r.garzon_nombre} {r.garzon_apellido}",
                     cantidad_productos=int(r.cantidad_productos or 0),
                     total_precio_garzon=int(r.total_precio_garzon or 0),
+                    total_precio_cliente=int(r.total_precio_cliente or 0),
                 )
             )
 
         total_productos = sum(i.cantidad_productos for i in items)
         total_general = sum(i.total_precio_garzon for i in items)
+        total_cliente_general = sum(i.total_precio_cliente for i in items)
 
         return ReporteVentaGarzonDTO(
             numero_caja=numero_caja,
@@ -168,6 +185,7 @@ def obtener_reporte_ventas_garzon(
             items=items,
             total_productos=total_productos,
             total_general=total_general,
+            total_cliente_general=total_cliente_general,
         )
 
     if db is not None:
