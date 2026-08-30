@@ -558,11 +558,6 @@ class PosView(ft.Container):
         else:
             self.carrito[pid] = {"producto": producto, "cantidad": 1}
         self.update_cart_ui()
-        if getattr(self, "cart_listview", None):
-            try:
-                self.cart_listview.scroll_to(offset=-1, duration=100)
-            except Exception:
-                pass
         self.app_page.update()
 
     def modify_qty(self, producto_id, delta):
@@ -643,12 +638,6 @@ class PosView(ft.Container):
         self.table_cart.rows = cart_rows
         if getattr(self, "lbl_cart_count_text", None):
             self.lbl_cart_count_text.value = str(tot_articulos)
-
-        if getattr(self, "cart_listview", None):
-            try:
-                self.cart_listview.scroll_to(offset=-1, duration=100)
-            except Exception:
-                pass
 
         if getattr(self, "auto_propina_10", False):
             if self.carrito:
@@ -1205,7 +1194,6 @@ class PosView(ft.Container):
             border_radius=6,
             content=ft.Column(
                 expand=True,
-                scroll=ft.ScrollMode.AUTO,
                 controls=[
                     ft.Row(
                         controls=[
@@ -1230,7 +1218,7 @@ class PosView(ft.Container):
                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                     ),
                     ft.Container(
-                        height=240,
+                        expand=True,
                         content=self.cart_listview,
                     ),
                     row_propina,
