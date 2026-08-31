@@ -377,7 +377,7 @@ class PosView(ft.Container):
                 color=ft.Colors.WHITE, bgcolor=ft.Colors.GREY_800
             )
         else:
-            self.btn_garzon_select.text = "Seleccionar Garzón (F2 / Click)"
+            self.btn_garzon_select.text = "Seleccionar Garzón (+ / Click)"
             self.btn_garzon_select.icon = ft.Icons.PERSON_SEARCH
             self.btn_garzon_select.style = ft.ButtonStyle(
                 color=ft.Colors.WHITE, bgcolor=ft.Colors.DEEP_ORANGE_600
@@ -947,7 +947,7 @@ class PosView(ft.Container):
         )
 
         self.btn_garzon_select = ft.ElevatedButton(
-            "Seleccionar Garzón (F2 / Click)",
+            "Seleccionar Garzón (+ / Click)",
             icon=ft.Icons.PERSON_SEARCH,
             style=ft.ButtonStyle(color=ft.Colors.WHITE, bgcolor=ft.Colors.DEEP_ORANGE_600),
             on_click=self.abrir_modal_garzon,
@@ -1332,9 +1332,9 @@ class PosView(ft.Container):
             ],
         )
 
-        # Registrar eventos de teclado: F2 para modal de garzones, Escape para cerrar modales
+        # Registrar eventos de teclado: + para modal de garzón, Escape para cerrar modales
         def on_page_keyboard(e: ft.KeyboardEvent):
-            if e.key == "F2":
+            if e.key in ("+", "Add", "Numpad Add"):
                 self.abrir_modal_garzon()
             elif e.key in ("Escape", "Esc"):
                 closed = False
