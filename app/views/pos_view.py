@@ -742,14 +742,7 @@ class PosView(ft.Container):
             self.show_snack("El monto de pago no puede ser un valor negativo", is_error=True)
 
         digits = "".join(ch for ch in val_str if ch.isdigit())
-        recibido_val = 0
-        if digits:
-            recibido_val = int(digits)
-            formatted = f"{recibido_val:,}".replace(",", ".")
-            if self.tf_monto_recibido.value != formatted:
-                self.tf_monto_recibido.value = formatted
-        else:
-            self.tf_monto_recibido.value = ""
+        recibido_val = int(digits) if digits else 0
 
         vuelto = max(0, recibido_val - total) if recibido_val > 0 else 0
         self.lbl_vuelto.value = f"${vuelto:,}".replace(",", ".")
@@ -761,6 +754,17 @@ class PosView(ft.Container):
             else:
                 self.btn_exacto.style.bgcolor = ft.Colors.BLUE_700
                 self.btn_exacto.icon = None
+
+    def on_monto_recibido_blur(self, e=None):
+        val_str = (self.tf_monto_recibido.value or "").strip()
+        digits = "".join(ch for ch in val_str if ch.isdigit())
+        if digits:
+            recibido_val = int(digits)
+            self.tf_monto_recibido.value = f"{recibido_val:,}".replace(",", ".")
+        else:
+            self.tf_monto_recibido.value = ""
+        if hasattr(self, "app_page") and self.app_page:
+            self.app_page.update()
 
     def modify_preset_bill(self, bill_val, is_add=True):
         if bill_val == "exacto":
@@ -800,18 +804,19 @@ class PosView(ft.Container):
         if "-" in val_str:
             self.tf_propina.value = "0"
             self.show_snack("La propina no puede ser un valor negativo", is_error=True)
-            val_str = "0"
 
+        self.update_cart_ui()
+        if hasattr(self, "app_page") and self.app_page:
+            self.app_page.update()
+
+    def on_propina_blur(self, e=None):
+        val_str = (self.tf_propina.value or "").strip()
         digits = "".join(ch for ch in val_str if ch.isdigit())
         if digits:
             val_int = int(digits)
-            formatted = f"{val_int:,}".replace(",", ".")
-            if self.tf_propina.value != formatted:
-                self.tf_propina.value = formatted
+            self.tf_propina.value = f"{val_int:,}".replace(",", ".")
         else:
             self.tf_propina.value = "0"
-
-        self.update_cart_ui()
         if hasattr(self, "app_page") and self.app_page:
             self.app_page.update()
 
@@ -1035,6 +1040,7 @@ class PosView(ft.Container):
             text_align=ft.TextAlign.RIGHT,
             prefix=ft.Text("$ "),
             on_change=self.on_propina_changed,
+            on_blur=self.on_propina_blur,
         )
 
         self.btn_propina_10 = ft.ElevatedButton(
@@ -1063,6 +1069,7 @@ class PosView(ft.Container):
             text_align=ft.TextAlign.RIGHT,
             prefix=ft.Text("$ "),
             on_change=self.on_monto_recibido_changed,
+            on_blur=self.on_monto_recibido_blur,
         )
 
         self.lbl_vuelto = ft.Text(
